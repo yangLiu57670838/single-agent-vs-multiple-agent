@@ -573,6 +573,38 @@ Each line in `predictions.jsonl`:
 6. Where does multi-agent win or lose (by type/level)?
 7. **Scope.** In a short note, name other situations where multi-agent can help (parallel independent work, a fresh-context reviewer, per-role models or permissions, background work — §2.6). Then state that this test repo only tries to prove **Point 1** (scoped context, §2.1), and that the numbers above are evidence only for that claim, plus the delay and cost of the split (§2.3).
 8. **When to keep a single agent.** Name the four situations in §2.7. Tie the "prefer single agent" verdict only to the two this run can speak to: the task is small (`easy` vs `hard` / `bridge`, H6) and coordination costs more than the work (the delay and token bill, §2.3). Do not present tightly linked coding steps, or agents conflicting on the same files, as findings.
+9. **AI acknowledgement.** End the report with a short statement that follows §9.6. Check the application or venue instructions first. Some universities require declaring any AI use in research proposals and writing samples.
+
+### 9.6 AI Acknowledgement
+
+The write-up (Phase 5) must include an AI acknowledgement. Three rules:
+
+**1. Spelling and grammar only.** Most journal policies do not require disclosing basic spelling or grammar checks. For a PhD application, still add one sentence. It costs nothing, shows integrity, and avoids doubt if an AI-text detector flags the writing.
+
+> Generative AI (ChatGPT) was used only for spelling and grammar correction. All ideas, analysis, and text are the author's own.
+
+Name the tool actually used. Do not claim "spelling and grammar only" if the model drafted analysis or rewrote paragraphs.
+
+**2. Images and figures.**
+
+| Figure type | Rule |
+|---|---|
+| Results and data plots (charts, tables, metrics) | Never AI-generated. They must come from this repo's code and data (matplotlib or the analysis notebook). Invented or redrawn-by-model numbers are a research-integrity failure. |
+| Architecture or method diagrams (agent pipeline, system design) | Draw them yourself (draw.io, Excalidraw, TikZ, or Mermaid). Using AI to help write the Mermaid or TikZ source is fine. The author designs the content. The workflow graph in §7.2.2 is in this category. |
+| Decorative or illustrative images | Do not include them. |
+
+If an AI image is used anyway, the caption must say "Generated with …" and the AI statement must mention it.
+
+**3. AI-assisted code.** Declare it. In this project, say what the author designed and what the model implemented, and how the author checked the code.
+
+> Code was developed with AI assistance (Claude Code / GitHub Copilot). The author designed the system architecture, experiments, and evaluation; all generated code was reviewed, tested, and validated by the author. Source code is available at [repository URL].
+
+The statement should also make these points, in the author's words:
+
+- The author can explain every part. Interviewers will ask why a piece was implemented a certain way and what happens in an edge case. Not being able to explain the code is the risk. The AI use itself is not.
+- Checks are real: tests, manual review, and a run that reproduces the logged metrics.
+- The repo is public enough for a reviewer to run it: README plus dependency pins (`requirements.txt` or equivalent).
+- A short reflection is welcome: where AI-assisted coding helped, and where it failed. That reflection can sit in the acknowledgement or a short method note. It is not a new hypothesis for the HotpotQA numbers.
 
 ---
 
@@ -675,6 +707,7 @@ python -m src.eval.compare \
 - [ ] Per-agent token/latency breakdown for multi-agent
 - [ ] At least 2 models tested (e.g. GPT-4o + one cheaper model)
 - [ ] Final report explains the delay and cost trade-off and whether the quality gain is worth it (§2.3, §9.5)
+- [ ] Final report ends with an AI acknowledgement for writing, figures, and code (§9.6)
 
 ### 11.3 Hypotheses to Test
 
@@ -714,7 +747,7 @@ Aligned with **§2 What We Want to Prove**. All of H1–H7 test **Point 1 only**
 | **Phase 2 — Multi agent** | 4–5 days | Code supervisor + 3 sub-agents (custom workflow) |
 | **Phase 3 — Pilot** | 2 days | 500-question comparison report |
 | **Phase 4 — Full benchmark** | 2–3 days | Full validation run + analysis notebook |
-| **Phase 5 — Write-up** | 1–2 days | Final report with recommendations |
+| **Phase 5 — Write-up** | 1–2 days | Final report with recommendations and an AI acknowledgement (§9.6) |
 
 **Total estimate:** ~2–3 weeks
 
