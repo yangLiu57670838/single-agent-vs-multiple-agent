@@ -574,6 +574,7 @@ Each line in `predictions.jsonl`:
 7. **Scope.** In a short note, name other situations where multi-agent can help (parallel independent work, a fresh-context reviewer, per-role models or permissions, background work — §2.6). Then state that this test repo only tries to prove **Point 1** (scoped context, §2.1), and that the numbers above are evidence only for that claim, plus the delay and cost of the split (§2.3).
 8. **When to keep a single agent.** Name the four situations in §2.7. Tie the "prefer single agent" verdict only to the two this run can speak to: the task is small (`easy` vs `hard` / `bridge`, H6) and coordination costs more than the work (the delay and token bill, §2.3). Do not present tightly linked coding steps, or agents conflicting on the same files, as findings.
 9. **AI acknowledgement.** End the report with a short statement that follows §9.6. Check the application or venue instructions first. Some universities require declaring any AI use in research proposals and writing samples.
+10. **Bibliography.** End every written document (the comparison report, the Phase 5 write-up, and any proposal or writing sample drawn from this repo) with a reference list that follows §9.7. Cite only sources you have read.
 
 ### 9.6 AI Acknowledgement
 
@@ -605,6 +606,40 @@ The statement should also make these points, in the author's words:
 - Checks are real: tests, manual review, and a run that reproduces the logged metrics.
 - The repo is public enough for a reviewer to run it: README plus dependency pins (`requirements.txt` or equivalent).
 - A short reflection is welcome: where AI-assisted coding helped, and where it failed. That reflection can sit in the acknowledgement or a short method note. It is not a new hypothesis for the HotpotQA numbers.
+
+### 9.7 Bibliography
+
+Every written document ends with a **Bibliography**. A broad literature search is not required. Read and cite the five papers below. They are the sources that match this repo's question: distractors hurt reasoning, and a multi-agent split may or may not be worth the extra delay and tokens. Add a paper only when a claim in the text depends on it.
+
+Rules:
+
+- Put the bibliography after the AI acknowledgement.
+- Use a consistent author–date style. Give authors, year, title, venue, and a stable URL (arXiv or the publisher).
+- In the text, cite the paper at the claim it supports. Do not leave a reference list that the prose never mentions.
+- Say what this experiment does that the cited paper does not. None of these papers is a HotpotQA single-agent versus code-supervised multi-agent comparison, so they motivate the question. They do not answer it.
+- Do not cite a blog post, a framework README, or a model card as if it were a study, unless the sentence is only naming a tool.
+
+| Read this | Why it belongs | What not to claim from it |
+|---|---|---|
+| Yang et al. (2018) | Defines HotpotQA: multi-hop questions, bridge vs comparison, the distractor setting (2 gold paragraphs + 8 distractors), and answer EM/F1 plus supporting-fact metrics | That a particular agent architecture is better. The paper introduces the dataset and the metrics |
+| Shi et al. (2023) | Shows that irrelevant sentences in the prompt sharply reduce reasoning accuracy. This is the evidence behind Point 1 | That splitting into agents is the fix. Their mitigations are prompting and self-consistency, on math problems, not HotpotQA |
+| Liu et al. (2024) | Shows that models use long context unevenly: accuracy drops when the relevant passage sits in the middle of distractors | That 10 HotpotQA paragraphs are a long-context stress test, or that position is what this repo measures. This repo filters paragraphs. It does not move the gold passage |
+| Gao et al. (2025) | Compares multi-agent and single-agent systems on quality and cost, and finds the multi-agent advantage shrinks as the base model gets stronger. This is the closest prior result to H7 and §2.3 | That their numbers transfer to HotpotQA. Their tasks are coding, math, and planning, and their multi-agent setup is not this code supervisor |
+| Du et al. (2024) | Shows that several model copies debating can improve factuality over one model. Related to "a second look can catch a bad answer" | That this repo tests debate. The verifier is one scoped check with one retry, and §2.6 says that check is not its own hypothesis |
+
+Starter entries. Confirm the page numbers against the PDF before submission.
+
+Yang, Z., Qi, P., Zhang, S., Bengio, Y., Cohen, W. W., Salakhutdinov, R., & Manning, C. D. (2018). HotpotQA: A dataset for diverse, explainable multi-hop question answering. In *Proceedings of EMNLP 2018*. https://arxiv.org/abs/1809.09600
+
+Shi, F., Chen, X., Misra, K., Scales, N., Dohan, D., Chi, E., Schärli, N., & Zhou, D. (2023). Large language models can be easily distracted by irrelevant context. In *Proceedings of ICML 2023*. https://arxiv.org/abs/2302.00093
+
+Liu, N. F., Lin, K., Hewitt, J., Paranjape, A., Bevilacqua, M., Petroni, F., & Liang, P. (2024). Lost in the middle: How language models use long contexts. *Transactions of the Association for Computational Linguistics*. https://arxiv.org/abs/2307.03172
+
+Gao, M., Li, Y., Liu, B., Yu, Y., Wang, P., Lin, C.-Y., & Lai, F. (2025). Single-agent or multi-agent systems? Why not both? arXiv:2505.18286. https://arxiv.org/abs/2505.18286
+
+Du, Y., Li, S., Torralba, A., Tenenbaum, J. B., & Mordatch, I. (2024). Improving factuality and reasoning in language models through multiagent debate. In *Proceedings of ICML 2024*. https://arxiv.org/abs/2305.14325
+
+If the single-agent section describes a ReAct loop, also cite Yao et al. (2023), *ReAct: Synergizing reasoning and acting in language models* (ICLR 2023, https://arxiv.org/abs/2210.03629). That citation supports the baseline design only.
 
 ---
 
@@ -708,6 +743,7 @@ python -m src.eval.compare \
 - [ ] At least 2 models tested (e.g. GPT-4o + one cheaper model)
 - [ ] Final report explains the delay and cost trade-off and whether the quality gain is worth it (§2.3, §9.5)
 - [ ] Final report ends with an AI acknowledgement for writing, figures, and code (§9.6)
+- [ ] Final report ends with a bibliography citing the sources in §9.7
 
 ### 11.3 Hypotheses to Test
 
@@ -747,7 +783,7 @@ Aligned with **§2 What We Want to Prove**. All of H1–H7 test **Point 1 only**
 | **Phase 2 — Multi agent** | 4–5 days | Code supervisor + 3 sub-agents (custom workflow) |
 | **Phase 3 — Pilot** | 2 days | 500-question comparison report |
 | **Phase 4 — Full benchmark** | 2–3 days | Full validation run + analysis notebook |
-| **Phase 5 — Write-up** | 1–2 days | Final report with recommendations and an AI acknowledgement (§9.6) |
+| **Phase 5 — Write-up** | 1–2 days | Final report with recommendations, an AI acknowledgement (§9.6), and a bibliography (§9.7) |
 
 **Total estimate:** ~2–3 weeks
 
