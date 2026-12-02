@@ -263,7 +263,7 @@ The multi-agent arm uses a **fixed custom workflow** of **specialized sub-agents
 | **Custom workflow** | **Adopt** | HotpotQA has a natural fixed pipeline (select → reason → verify); reproducible and easy to benchmark per-stage |
 | **Sub-agents** | **Adopt** | Separate LLM calls per stage enable different prompt payloads per task |
 | **Code-based supervisor** | **Adopt** | Enforces context isolation policy (§2.1); no extra LLM tokens; deterministic routing |
-| **Handoff** | **Partial** | Used only for verifier → reasoner retry (max 1 retry) |
+| **Handoff** | **Partial** | Verifier → reasoner retry only, max 1 (§7.2.8). The supervisor keeps control |
 | **Router (LLM)** | **Reject** | Non-deterministic; adds LLM calls that confound quality vs cost comparison |
 | **Skills (single agent)** | **Reject** | One shared context window; does not test context-isolation hypothesis |
 | **LLM supervisor** | **Reject** | Would see full context and add token overhead; undermines §2.1 |
@@ -325,7 +325,7 @@ The supervisor builds a **different prompt payload** for each sub-agent. This is
 | Sub-agent | Sees | Does NOT see |
 |---|---|---|
 | **Retriever** | Question + all 10 paragraphs (titles + sentences) | Other agents' reasoning traces |
-| **Reasoner** | Question + top-k paragraphs selected by retriever | The other (10−k) distractor paragraphs; verifier feedback (unless retry) |
+| **Reasoner** | Question + top-k paragraphs selected by retriever. On the one retry, also the handoff payload in §7.2.8 | The other (10−k) distractor paragraphs; verifier feedback on the first pass |
 | **Verifier** | Question + candidate answer + cited facts (indexed sentences) | Full paragraph bodies beyond cited sentences |
 
 Supervisor pseudocode:
@@ -353,7 +353,7 @@ verifier_input = {
 | Run fixed workflow | State machine: `retrieve → reason → verify → [retry?] → done` |
 | Filter context | Build per-agent payloads per §7.2.4 |
 | Enforce turn limits | `max_rounds` default 6, `max_retries` 1, and `max_total_tokens` per question (§7.2.7) |
-| Handle handoff | On verifier fail, re-call the reasoner once with that feedback. Do not re-run the retriever (§7.2.7) |
+| Handle handoff | On verifier fail, re-call the reasoner once with the retry payload in §7.2.8. Do not re-run the retriever |
 | Stop if the retry repeats the same issue | Compare verifier issue codes. Same issue → stop and emit the best attempt (§7.2.7) |
 | Log metrics | Per-step latency, input/output tokens, LLM call count, stop reason |
 | Emit final answer | Parse `FINAL ANSWER: ...`. If the loop stopped on a fail, a repeated issue, or the token budget, mark the trace `incomplete` |
@@ -400,6 +400,41 @@ if still failing: mark the trace incomplete (best attempt)
 | `max_retries` | The reasoner may be repeated once. Default 1 |
 
 `top_k` stays the context cap: the reasoner never receives all 10 paragraphs. Tokens are still logged when a cap stops the run. The cap bounds the question. It does not hide the cost.
+
+#### 7.2.8 Handoff Retry Architecture
+
+This is the only handoff. It is a payload the supervisor builds, not a transfer of control. The verifier does not call the reasoner. The reasoner does not call the verifier. On `fail`, and only while `retries_used` is 0, the supervisor calls the reasoner again with `prompts/reasoner_retry.txt`. The retriever is not called again. The same top-k paragraphs stay in scope. Stop rules stay in §7.2.7.
+
+```mermaid
+flowchart LR
+  v1["Verifier · fail<br/>issue code + feedback"]
+  sup["Supervisor · no LLM<br/>build the retry payload<br/>keep the same top-k"]
+  r2["Reasoner · LLM<br/>question + top-k<br/>+ prior answer<br/>+ verifier feedback"]
+  sup2["Supervisor · no LLM<br/>rebuild the verifier payload<br/>from the new answer"]
+  v2["Verifier · LLM<br/>fresh check of the new answer"]
+  stop["Supervisor · no LLM<br/>pass, same_issue,<br/>still_failing, or a cap"]
+
+  v1 --> sup --> r2 --> sup2 --> v2 --> stop
+```
+
+**Retry payload.** The second reasoner call receives this and nothing wider:
+
+| Field | Source | Why it is included |
+|---|---|---|
+| `question` | Run state | Unchanged from the first pass |
+| `paragraphs` | First retriever's top-k | Same paragraphs. Distractors stay dropped |
+| `prior_answer` | First reasoner output | The answer that failed the check |
+| `prior_citations` | First reasoner output | The sentences that failed the check |
+| `issue_code` | Verifier | `unsupported_claim` or `citation_not_in_payload` |
+| `feedback` | Verifier | Short note the reasoner can act on |
+
+Left out of that payload: the other (10−k) paragraphs, the retriever's rationale, the gold answer, and any verifier text beyond `issue_code` and `feedback`.
+
+**Return path.** The reasoner returns a new answer and new citations. The supervisor then builds the verifier input the same way as §7.2.4: question, new answer, newly cited sentences. The second verifier call does not see the first fail. It checks the new answer on its own.
+
+**Stop.** The supervisor always stops after that second verifier call. `pass` emits the new answer. A second `fail` with the same issue code logs `same_issue`. A second `fail` with a different issue code logs `still_failing`. Either fail emits the latest answer and marks the trace `incomplete`. If the next call would cross `max_total_tokens` or `max_rounds`, the supervisor skips it, logs `budget_stop` or the round cap, and emits the best answer so far.
+
+**Trace.** Log one handoff event per retry: `from=verifier`, `to=reasoner`, `attempt=2`, `issue_code`, input and output tokens, and latency. That event is the handoff timestamp in §8.2.
 
 ### 7.3 Shared Infrastructure
 
@@ -826,5 +861,5 @@ Aligned with **§2 What We Want to Prove**. All of H1–H7 test **Point 1 only**
 | **Code supervisor** | Python state machine that runs the custom workflow, filters context, and invokes sub-agents |
 | **Sub-agent** | A specialized LLM call with a task-specific prompt and scoped context payload |
 | **Custom workflow** | Fixed pipeline (retrieve → reason → verify) with deterministic step order |
-| **Handoff** | Supervisor passes verifier feedback back to reasoner for one retry |
+| **Handoff** | The one verifier → reasoner retry (§7.2.8). The supervisor passes a scoped payload and keeps control |
 | **Round-trip** | One LLM request + response pair |
