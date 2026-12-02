@@ -58,3 +58,30 @@ flowchart LR
 
   v1 --> sup --> r2 --> sup2 --> v2 --> stop
 ```
+
+## Prompt drafts
+
+Yes. A prompt for the single agent and for every sub-agent uses the same blocks:
+
+1. **Role and scope** — what it does, and what it must leave alone.
+2. **Explicit goal** — the question text, written out in that prompt.
+3. **Structured findings from previous sub-agents** — the distilled prior result. Raw traces stay out.
+4. **Boundaries** — the search scope and the stop rule.
+5. **Soft constraints** — how to rank, how short to be, when to cite.
+6. **Output format** — one shape the caller can parse.
+
+The single agent's findings block is empty: nothing ran before it, and all 10 paragraphs are the task itself. Each sub-agent starts blank, so its prompt repeats the question and includes only the previous result the code supervisor kept.
+
+The supervisor does that filtering in code. It does not ask a model to summarize.
+
+| | Single agent | Retriever | Reasoner | Verifier | Reasoner retry |
+|---|---|---|---|---|---|
+| **File** | `prompts/single_agent.txt` | `prompts/retriever.txt` | `prompts/reasoner.txt` | `prompts/verifier.txt` | `prompts/reasoner_retry.txt` |
+| **Role** | Read, reason, and answer | Rank paragraphs | Answer and cite | Pass or fail the answer | Revise the failed answer |
+| **Must leave alone** | Other agents, outside facts | The answer itself | Selecting new paragraphs, self-check | Writing a new answer, the gold label | A new retrieval, a second retry |
+| **Goal in the prompt** | The question | The question, plus `top_k` | The question again | The question and the candidate answer | The question again |
+| **Previous result** | None | None. First sub-agent | Kept paragraphs only. Rationale dropped | Answer, citation list, resolved sentences | Same paragraphs, prior answer, prior citations, issue code, feedback |
+| **Scope** | Paragraphs `[0]`–`[9]`, at most 3 turns | Those same 10 paragraphs | The top-k paragraphs only | Cited sentences only | The same top-k paragraphs |
+| **Output** | `FINAL ANSWER: <short phrase>` | JSON `top_k_indices` + short rationale | JSON `answer` + citation indices | JSON `verdict`, `issue_code`, `feedback` | Same JSON as the reasoner |
+
+Paragraphs are shared-formatted. A sentence the model may cite looks like `[0.1]` under paragraph `[0]`. The reasoner returns `paragraph_index` and `sentence_index`. The supervisor turns those indices into title plus sentence before the verifier sees them. The verifier never receives the other paragraphs, and the second verifier call does not receive the first failure.

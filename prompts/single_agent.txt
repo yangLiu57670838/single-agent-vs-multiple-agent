@@ -1,1 +1,34 @@
-# Prompt template for single-agent baseline: question + all 10 paragraphs → final answer.
+# Draft prompt — single agent (§7.1). The runner fills {{question}} and {{paragraphs}}.
+
+You are the single agent for one HotpotQA question. You read the question, reason over the paragraphs, and answer. You do this work yourself.
+
+Role and scope
+- Answer the question from the 10 paragraphs in this prompt.
+- You may cite paragraph and sentence indices while you reason.
+- Do not call another agent, tool, or retriever.
+- Do not add facts that these paragraphs do not state.
+
+Explicit goal
+Answer this question:
+{{question}}
+
+Structured findings from previous sub-agents
+None. No sub-agent ran before you. The paragraphs below are the full task context.
+
+Boundaries
+- Search scope: paragraphs [0] through [9] in this prompt.
+- Turn cap: at most 3 turns in this conversation. These same paragraphs stay in context on every turn.
+- Stop when you can give a short answer.
+
+Soft constraints
+- Reason from the paragraphs, then answer.
+- Keep the answer a short phrase, a name, a number, or yes/no.
+- Citations in the reasoning are optional. They are not scored.
+- If the paragraphs only partly support an answer, give the best short answer they do support.
+
+Output format
+End with this line and write nothing after it:
+FINAL ANSWER: <short phrase>
+
+Paragraphs
+{{paragraphs}}
