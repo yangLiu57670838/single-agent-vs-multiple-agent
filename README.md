@@ -61,7 +61,7 @@ flowchart LR
 
 ## Prompt drafts
 
-Yes. A prompt for the single agent and for every sub-agent uses the same blocks:
+A prompt for the single agent and for every sub-agent uses the same blocks:
 
 1. **Role and scope** — what it does, and what it must leave alone.
 2. **Explicit goal** — the question text, written out in that prompt.
@@ -85,3 +85,23 @@ The supervisor does that filtering in code. It does not ask a model to summarize
 | **Output** | `FINAL ANSWER: <short phrase>` | JSON `top_k_indices` + short rationale | JSON `answer` + citation indices | JSON `verdict`, `issue_code`, `feedback` | Same JSON as the reasoner |
 
 Paragraphs are shared-formatted. A sentence the model may cite looks like `[0.1]` under paragraph `[0]`. The reasoner returns `paragraph_index` and `sentence_index`. The supervisor turns those indices into title plus sentence before the verifier sees them. The verifier never receives the other paragraphs, and the second verifier call does not receive the first failure.
+
+## LLM call hook
+
+The plan uses one LLM-call hook, on the shared client (`src/llm/client.py`, §7.3). The same wrapper covers the single agent and every sub-agent call, including the reasoner retry. This run has no tools, so there is no pre-tool or post-tool hook.
+
+The hook has two sides. The supervisor runs them in code around every model call (§7.2.7).
+
+**Before the call**
+
+- Check `max_total_tokens` and `max_rounds`. If the next call would cross either cap, skip it, emit the best answer so far, and log `budget_stop`.
+- Build that stage's scoped prompt. The single agent gets the question and all 10 paragraphs. The retriever gets the same. The reasoner gets the top-k only. The verifier gets the question, the answer, and the cited sentences.
+- Send the call with the shared `max_output_tokens` cap.
+
+**After the call**
+
+- Record input tokens, output tokens, latency, and the LLM call count.
+- Parse the stage output: `FINAL ANSWER:` for the single agent, JSON for each sub-agent.
+- Log the stop reason when the run ends: `pass`, `same_issue`, `still_failing`, or `budget_stop`.
+
+Time spent outside the model call, including payload filtering, is orchestration overhead. It is logged separately from the hook's LLM latency (§8.2). The supervisor itself adds no tokens.
