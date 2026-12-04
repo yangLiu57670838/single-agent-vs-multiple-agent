@@ -102,6 +102,7 @@ Point 1 is not the only reason a multi-agent system can be better. The final rep
 | 4 | Different jobs can use different tools, permissions, or models | Every sub-agent uses the same base model, temperature, and output cap (§7.2.6). There are no tools and no permission boundaries. |
 | 5 | A sub-agent can keep working in the background without blocking other jobs | The supervisor is a synchronous state machine. Latency is end-to-end per question. |
 | 6 | A failed stage can be checked on its own. Each sub-agent has its own prompt and a narrow input and output, so a wrong answer can be traced to retrieve, reason, or verify instead of one shared transcript. | v1 logs per-stage traces (§7.2.5, §8.2). It does not unit-test the sub-agents, and it does not score how fast a failure is diagnosed. §2.5 names debuggability only as a reason someone might still keep the split when quality does not improve. |
+| 7 | The next step is not known until runtime. One input needs one sub-agent, another input needs a different sub-agent, and some inputs need more than one. A fixed pipeline would still run the steps that input does not need. | Every HotpotQA question uses the same order: retrieve, then reason, then verify. v1 rejects an LLM router and an LLM supervisor (§7.2.1). The sub-agents are workflow stages the code calls. They are not tools a parent model chooses. |
 
 **Note for the final report — three claimed benefits of a split.** Splitting one agent into smaller sub-agents is often said to help in three ways: a smaller context, easier debugging, and a parallel run. Section 9.5 may name all three. Only the smaller context is a result this repo measures.
 
@@ -110,6 +111,8 @@ Point 1 is not the only reason a multi-agent system can be better. The final rep
 | **Smaller context** | Tested. This is Point 1 (§2.1). | Use the quality numbers, and the delay and cost of the split (§2.2–§2.4). |
 | **Easier debug** | Named, not tested. Row 6. | Each stage has its own prompt and a logged input and output, so a bad answer can be traced to one stage. This repo does not score how fast a failure is diagnosed. |
 | **Parallel run** | Named, not tested. Row 2. | The retriever, reasoner, and verifier run one after another, because each step needs the previous result. The latency numbers are not a parallel speedup. |
+
+**Note for the final report — dynamic orchestrator.** Use a parent model as orchestrator when the steps depend on the input. The parent holds each sub-agent as a tool and chooses which one to call, including calling more than one for the same input. A billing sub-agent and a security sub-agent are an example: a refund ticket and a broken-token ticket should not both walk through the same three steps. That arrangement is still multi-agent. This repo does not use it. Every HotpotQA question follows the same three stages, so the coordinator is code and the path does not change per question (§7.2.1). The report may name this pattern as a reason to use an LLM orchestrator on some other task. The HotpotQA numbers do not test it (row 7).
 
 ### 2.7 When to Keep a Single Agent
 
@@ -273,9 +276,9 @@ The multi-agent arm uses a **fixed custom workflow** of **specialized sub-agents
 | **Sub-agents** | **Adopt** | Separate LLM calls per stage enable different prompt payloads per task |
 | **Code-based supervisor** | **Adopt** | Enforces context isolation policy (§2.1); no extra LLM tokens; deterministic routing |
 | **Handoff** | **Partial** | Verifier → reasoner retry only, max 1 (§7.2.8). The supervisor keeps control |
-| **Router (LLM)** | **Reject** | Non-deterministic; adds LLM calls that confound quality vs cost comparison |
+| **Router (LLM)** | **Reject** | Non-deterministic; adds LLM calls that confound quality vs cost comparison. A dynamic router is the right tool when the next step depends on the input (§2.6 row 7). HotpotQA does not. |
 | **Skills (single agent)** | **Reject** | One shared context window; does not test context-isolation hypothesis |
-| **LLM supervisor** | **Reject** | Would see full context and add token overhead; undermines §2.1 |
+| **LLM supervisor** | **Reject** | Would see full context and add token overhead; undermines §2.1. Calling sub-agents as tools of a parent model is still multi-agent (§2.6 note). v1 keeps that parent as code. |
 
 > **Context isolation is enforced by supervisor policy, not by the pattern name.** Sub-agents make isolation *possible*; the code supervisor makes it *real* by building a scoped payload for each sub-agent call.
 
@@ -615,7 +618,7 @@ Each line in `predictions.jsonl`:
 4. **Cost.** How many more tokens and how much more USD does multi-agent use, which stage spends them, and what is the cost per correct answer and EM per 1k tokens? Explain the cause (§2.3).
 5. **Verdict.** Do the quality and reliability gains pay for the extra delay and cost? If they do not, say so and prefer the single agent for this task.
 6. Where does multi-agent win or lose (by type/level)?
-7. **Scope.** In a short note, name the three claimed benefits of a split (§2.6 note): smaller context, easier per-stage debugging, and a parallel run. Smaller context is Point 1 and is the only one the numbers speak to. Easier debugging and a parallel run are named only, along with the other untested situations in §2.6 (a fresh-context reviewer, per-role models or permissions, background work). Then state that this test repo only tries to prove **Point 1** (scoped context, §2.1), and that the numbers above are evidence only for that claim, plus the delay and cost of the split (§2.3).
+7. **Scope.** In a short note, name the three claimed benefits of a split (§2.6 note): smaller context, easier per-stage debugging, and a parallel run. Smaller context is Point 1 and is the only one the numbers speak to. Easier debugging and a parallel run are named only, along with the other untested situations in §2.6 (a fresh-context reviewer, per-role models or permissions, background work, and a dynamic orchestrator that picks sub-agents at runtime). Then state that this test repo only tries to prove **Point 1** (scoped context, §2.1), and that the numbers above are evidence only for that claim, plus the delay and cost of the split (§2.3). The fixed code supervisor is the planned design because every question has the same three stages (§2.6 row 7, §7.2.1).
 8. **When to keep a single agent.** Name the four situations in §2.7. Tie the "prefer single agent" verdict only to the two this run can speak to: the task is small (`easy` vs `hard` / `bridge`, H6) and coordination costs more than the work (the delay and token bill, §2.3). Do not present tightly linked coding steps, or agents conflicting on the same files, as findings.
 9. **AI acknowledgement.** End the report with a short statement that follows §9.6. Check the application or venue instructions first. Some universities require declaring any AI use in research proposals and writing samples.
 10. **Bibliography.** End every written document (the comparison report, the Phase 5 write-up, and any proposal or writing sample drawn from this repo) with a reference list that follows §9.7. Cite only sources you have read.
@@ -791,7 +794,7 @@ python -m src.eval.compare \
 
 ### 11.3 Hypotheses to Test
 
-Aligned with **§2 What We Want to Prove**. All of H1–H7 test **Point 1 only** (scoped context), plus the delay and cost of that split. They do not test parallel speedup, per-stage debuggability, fresh-context review as its own effect, per-role models or permissions, or background work (§2.6). They also do not test the "keep a single agent" rules in §2.7, except that H6 and the delay/cost verdict speak to a small task that already fits in one context, and to coordination cost.
+Aligned with **§2 What We Want to Prove**. All of H1–H7 test **Point 1 only** (scoped context), plus the delay and cost of that split. They do not test parallel speedup, per-stage debuggability, fresh-context review as its own effect, per-role models or permissions, background work, or a dynamic orchestrator that chooses sub-agents at runtime (§2.6). They also do not test the "keep a single agent" rules in §2.7, except that H6 and the delay/cost verdict speak to a small task that already fits in one context, and to coordination cost.
 
 | # | Hypothesis | Maps to |
 |---|---|---|
