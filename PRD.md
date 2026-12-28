@@ -3,7 +3,7 @@
 **Project:** `single-agent-vs-multiple-agent`  
 **Version:** 1.0  
 **Status:** Draft  
-**Last updated:** 2026-07-11
+**Last updated:** 2026-12-28
 
 ---
 
@@ -15,7 +15,7 @@ The primary research question:
 
 > For multi-hop QA, does splitting work across multiple agents — each seeing only task-relevant context — improve answer quality and reduce hallucination — and if so, at what cost in latency and tokens?
 
-This repo tests **one** reason to use multiple agents: **Point 1, scoped context** (§2.1). The final report may also name other reasons to use multi-agent (§2.6) and reasons to keep a single agent (§2.7). The numbers only speak to Point 1, and to delay and cost on this small task (§9.5).
+This repo tests **one** reason to use multiple agents: **Point 1, scoped context** (§2.1). The final report (`report/report.md`) may also name other reasons to use multi-agent (§2.6) and reasons to keep a single agent (§2.7). The numbers only speak to Point 1, and to delay and cost on this small task (§9.5).
 
 See **§2 What We Want to Prove** for the full hypothesis, expected outcomes, and proof criteria.
 
@@ -60,7 +60,7 @@ We measure whether that noise reduction improves answer quality, hallucination, 
 
 ### 2.3 Trade-off We Will Evaluate: Delay and Cost
 
-More agents means more LLM round-trips and more tokens. The split has to buy something. We **will evaluate delay and cost on every run**, for both architectures, on the same questions. The final report (`comparison.md`, §9.5) **must explain** those numbers in prose: what the penalty is, where it comes from, and whether the Point 1 gains pay for it.
+More agents means more LLM round-trips and more tokens. The split has to buy something. We **will evaluate delay and cost on every run**, for both architectures, on the same questions. The final report (`report/report.md`, §9.5) **must explain** those numbers in prose: what the penalty is, where it comes from, and whether the Point 1 gains pay for it. Per-run numbers are generated first as `results/{run_id}/comparison.md`.
 
 | Trade-off | What we evaluate | What the final report must explain |
 |---|---|---|
@@ -90,6 +90,8 @@ And we publish a clear verdict on **whether the gain is worth it**, using:
 > Multi-agent context splitting does **not** materially improve answer quality over a well-prompted single agent, but still costs more and runs slower.
 
 If results match the null hypothesis, the conclusion is: **prefer single-agent** for this task unless other factors (debuggability, modularity) matter.
+
+**Fair, good prompts.** The single-agent baseline must be well prompted: guided steps, constraints, and a strict output format. A weak single-agent prompt would make a multi-agent win meaningless. Both arms get good, task-fit prompts. The only planned prompt difference is context scope (Point 1, §2.1). If multi-agent still wins on quality after that, the result can be read as evidence for scoped context. If it does not, prefer the single agent (§2.5).
 
 ### 2.6 Other Reasons to Use Multi-Agent — Named, Not Tested
 
@@ -149,14 +151,14 @@ Agent frameworks (Cursor, LangGraph, AutoGen, etc.) increasingly promote multi-a
 1. **Implement** a single-agent and a multi-agent HotpotQA solver using the same base LLM and prompt budget constraints.
 2. **Prove or disprove** the context-isolation hypothesis in §2 (accuracy, hallucination, mis-citation) and **evaluate the delay and cost trade-off** on the same runs (§2.3).
 3. **Evaluate** both architectures on a fixed HotpotQA subset with identical preprocessing.
-4. **Explain in the final report** the quality result and the delay and cost penalty: how much slower, how much more expensive, where the time and tokens go, and whether the split is worth it (§9.5).
+4. **Explain in the final report** (`report/report.md`) the quality result and the delay and cost penalty: how much slower, how much more expensive, where the time and tokens go, and whether the split is worth it (§9.5).
 5. **Publish** reproducible experiment configs, logs, and result artifacts.
 
 ### 4.2 Secondary Goals
 
 - Break down results by question `type` (`bridge` vs `comparison`) and `level` (`easy`, `medium`, `hard`).
 - Track per-stage latency in the multi-agent pipeline (retrieval vs reasoning vs synthesis).
-- Support multiple LLM backends (e.g. GPT-4o, Claude, open-source models) with per-model cost tables.
+- Support multiple LLM backends (first run: `gpt-6.1-terra`; later a cheaper model such as `gpt-6-luna`) with per-model cost tables.
 - Export results in a format suitable for charts / notebooks.
 
 ### 4.3 Non-Goals (v1)
@@ -247,6 +249,8 @@ Paragraph indices are stable within an example and referenced by agents during r
 
 Both architectures MUST use the **same base model**, **same temperature**, and **same max output tokens** unless running an explicit ablation.
 
+**First-run model.** v1 starts with `gpt-6.1-terra` (`configs/experiment.yaml`). GPT-4o is scheduled to shut down on 2027-01-14. Current Claude Sonnet models reject `temperature`. Terra is a current capable model that still accepts `temperature: 0` when `reasoning_effort` is `none`. Shared call settings: `temperature: 0`, `reasoning_effort: none`, `max_output_tokens: 1024`. A later second-model run may use a cheaper model such as `gpt-6-luna` for H7 and the cost comparison (§11.2, §14).
+
 ### 7.1 Single-Agent Baseline
 
 One LLM agent receives the question + all 10 context paragraphs and produces a final answer.
@@ -260,9 +264,11 @@ Question + Context → [Single Agent: read → reason → answer] → Final Answ
 **Design choices:**
 
 - ReAct or chain-of-thought prompting encouraged.
+- The single-agent prompt must be a strong baseline: role, guided steps (`read → reason → answer`), constraints, and `FINAL ANSWER: ...`. A thin “answer this” prompt is not enough (§2.5).
 - Agent may cite paragraph indices in reasoning (not scored in v1).
 - Hard cap on LLM round-trips: **1–3 turns** (configurable).
 - No sub-agent delegation.
+- This run has no tools, so the prompt does not include tool-calling steps.
 
 ### 7.2 Multi-Agent Architecture: Custom Workflow + Sub-Agents + Code Supervisor
 
@@ -378,6 +384,9 @@ verifier_input = {
 - Total LLM calls capped at `max_rounds` (default: 6).
 - Per-question token budget capped at `max_total_tokens`. The supervisor checks it before every LLM call (§7.2.7).
 - All sub-agents use the **same base model** as the single-agent baseline. The model does not change mid-question.
+- Both arms use **good prompts**. Each prompt has a role, guided steps, constraints, and a parseable output. The single agent is not given a weaker prompt to help multi-agent win.
+- Prompt quality is held fair. Multi-agent prompts are narrower because each stage sees scoped context. That scope difference is the mechanism under test, not a hidden prompt handicap.
+- Few-shot examples are optional. If used, add the same kind of examples to both answering prompts, keep them short, and do not take them from the eval subset.
 
 #### 7.2.7 Loop Control: Retry, Same-Issue Stop, Token Budget
 
@@ -524,12 +533,12 @@ Per-agent token breakdown required for multi-agent runs.
 **Cost table** (configurable in `configs/pricing.yaml`):
 
 ```yaml
-gpt-4o:
-  input_per_1m: 2.50
-  output_per_1m: 10.00
-claude-sonnet-4:
-  input_per_1m: 3.00
-  output_per_1m: 15.00
+gpt-6.1-terra:
+  input_per_1m: 1.00
+  output_per_1m: 5.00
+gpt-6-luna:
+  input_per_1m: 0.10
+  output_per_1m: 0.50
 ```
 
 ### 8.4 Efficiency Ratios (Derived)
@@ -549,11 +558,14 @@ claude-sonnet-4:
 | Variable | Control |
 |---|---|
 | Dataset subset | Identical `subset_ids.json` for both architectures |
-| Base model | Same model + version |
-| Temperature | Fixed (recommend `0` for reproducibility) |
+| Base model | Same model + version. First run: `gpt-6.1-terra` |
+| Temperature | Fixed at `0` for both architectures. See note below |
 | Context formatting | Shared formatter |
+| Prompts | Both arms well prompted. Same output-format strictness. Single agent is a strong baseline (§2.5, §7.2.6) |
 | Scoring | Shared evaluator |
 | Random seed | Fixed and logged |
+
+**Why temperature is a controlled variable.** This benchmark compares architectures. Temperature changes how widely the model samples the next token. If one arm ran hotter than the other, an EM gap could come from sampling noise rather than scoped context. `temperature: 0` makes each call pick the highest-probability token, which cuts run-to-run answer flips on the same question. That matters here because EM is binary and the smoke set is only 50 questions. Temperature stays in config, not hard-coded, so both arms read the same value and a later ablation can change it. On `gpt-6.1-terra`, `temperature: 0` is accepted only when `reasoning_effort` is `none`; both settings are logged with the run. Temperature `0` reduces variance. It does not make the API fully deterministic, so raw completions are still logged (§12).
 
 ### 9.2 Independent Variable
 
@@ -577,8 +589,10 @@ results/
       metrics.json
       traces.jsonl
     comparison.json        # side-by-side summary
-    comparison.md          # human-readable report
+    comparison.md          # generated per-run numbers and ranking
 ```
+
+The written final report is **not** stored under `results/`. It lives at `report/report.md` and is drafted from the run artifacts plus `report/notes-for-reports.md` (§9.5).
 
 ### 9.4 Prediction Format
 
@@ -608,9 +622,17 @@ Each line in `predictions.jsonl`:
 }
 ```
 
-### 9.5 Comparison Report
+### 9.5 Final Report
 
-`comparison.md` must answer:
+There are two report files, plus one generated artifact:
+
+| File | Role |
+|---|---|
+| `results/{run_id}/comparison.md` | Generated per run. Tables and rankings from that run's metrics. |
+| `report/notes-for-reports.md` | Working notes kept during the project. Decisions, surprising traces, caveats, and draft sentences for the final report. Update it as each phase finishes. |
+| `report/report.md` | The final written report. Phase 5 completes this file. |
+
+`report/report.md` must answer:
 
 1. Which architecture has higher EM / F1?
 2. Which produces **less hallucination** and **fewer mis-citations**?
@@ -621,11 +643,13 @@ Each line in `predictions.jsonl`:
 7. **Scope.** In a short note, name the three claimed benefits of a split (§2.6 note): smaller context, easier per-stage debugging, and a parallel run. Smaller context is Point 1 and is the only one the numbers speak to. Easier debugging and a parallel run are named only, along with the other untested situations in §2.6 (a fresh-context reviewer, per-role models or permissions, background work, and a dynamic orchestrator that picks sub-agents at runtime). Then state that this test repo only tries to prove **Point 1** (scoped context, §2.1), and that the numbers above are evidence only for that claim, plus the delay and cost of the split (§2.3). The fixed code supervisor is the planned design because every question has the same three stages (§2.6 row 7, §7.2.1).
 8. **When to keep a single agent.** Name the four situations in §2.7. Tie the "prefer single agent" verdict only to the two this run can speak to: the task is small (`easy` vs `hard` / `bridge`, H6) and coordination costs more than the work (the delay and token bill, §2.3). Do not present tightly linked coding steps, or agents conflicting on the same files, as findings.
 9. **AI acknowledgement.** End the report with a short statement that follows §9.6. Check the application or venue instructions first. Some universities require declaring any AI use in research proposals and writing samples.
-10. **Bibliography.** End every written document (the comparison report, the Phase 5 write-up, and any proposal or writing sample drawn from this repo) with a reference list that follows §9.7. Cite only sources you have read.
+10. **Bibliography.** End every written document (`report/report.md`, and any proposal or writing sample drawn from this repo) with a reference list that follows §9.7. Cite only sources you have read.
+
+During Phases 0–4, add notes to `report/notes-for-reports.md` whenever a decision, failed run, prompt change, or surprising result would otherwise be forgotten. Phase 5 writes `report/report.md` from those notes and from the latest `comparison.md`. Do not invent numbers in either file.
 
 ### 9.6 AI Acknowledgement
 
-The write-up (Phase 5) must include an AI acknowledgement. Three rules:
+The write-up in `report/report.md` (Phase 5) must include an AI acknowledgement. Three rules:
 
 **1. Spelling and grammar only.** Most journal policies do not require disclosing basic spelling or grammar checks. For a PhD application, still add one sentence. It costs nothing, shows integrity, and avoids doubt if an AI-text detector flags the writing.
 
@@ -723,7 +747,7 @@ single-agent-vs-multiple-agent/
 │   ├── eval/
 │   │   ├── metrics.py            # EM, F1 normalization
 │   │   ├── reliability.py        # hallucination & mis-citation rates
-│   │   └── compare.py            # generate comparison report
+│   │   └── compare.py            # generate per-run comparison.md
 │   ├── utils/
 │   │   ├── io.py                 # config loading, JSONL I/O
 │   │   └── tracing.py            # per-step workflow trace logging
@@ -739,8 +763,11 @@ single-agent-vs-multiple-agent/
 ├── scripts/
 │   └── generate_subsets.py
 ├── results/                      # gitignored experiment outputs
-└── notebooks/
-    └── analysis.ipynb
+├── notebooks/
+│   └── analysis.ipynb
+└── report/
+    ├── notes-for-reports.md      # running notes for the final report
+    └── report.md                 # final written report (§9.5)
 ```
 
 ### 10.1 CLI (target)
@@ -750,21 +777,24 @@ single-agent-vs-multiple-agent/
 python -m src.runner.experiment \
   --architecture single \
   --subset data/subsets/validation_500.json \
-  --model gpt-4o \
+  --model gpt-6.1-terra \
   --output results/run_001/single
 
 # Run multi-agent on same subset
 python -m src.runner.experiment \
   --architecture multi \
   --subset data/subsets/validation_500.json \
-  --model gpt-4o \
+  --model gpt-6.1-terra \
   --output results/run_001/multi
 
-# Generate comparison report
+# Generate per-run comparison numbers
 python -m src.eval.compare \
   --single results/run_001/single \
   --multi results/run_001/multi \
   --output results/run_001/comparison.md
+
+# Final written report (Phase 5): report/report.md
+# Working notes during the project: report/notes-for-reports.md
 ```
 
 ---
@@ -780,6 +810,7 @@ python -m src.eval.compare \
 - [ ] EM and F1 computed with official normalization
 - [ ] Per-question latency and token counts logged
 - [ ] Side-by-side `comparison.json` and `comparison.md` generated
+- [ ] Running notes kept in `report/notes-for-reports.md`
 - [ ] README with setup and reproduction steps
 
 ### 11.2 Benchmark Complete (v1.1)
@@ -787,8 +818,8 @@ python -m src.eval.compare \
 - [ ] Full 7,405 validation run for both architectures
 - [ ] Breakdown by type and level
 - [ ] Per-agent token/latency breakdown for multi-agent
-- [ ] At least 2 models tested (e.g. GPT-4o + one cheaper model)
-- [ ] Final report explains the delay and cost trade-off and whether the quality gain is worth it (§2.3, §9.5)
+- [ ] At least 2 models tested (e.g. `gpt-6.1-terra` + one cheaper model such as `gpt-6-luna`)
+- [ ] Final report `report/report.md` explains the delay and cost trade-off and whether the quality gain is worth it (§2.3, §9.5)
 - [ ] Final report ends with an AI acknowledgement for writing, figures, and code (§9.6)
 - [ ] Final report ends with a bibliography citing the sources in §9.7
 
@@ -813,11 +844,12 @@ Aligned with **§2 What We Want to Prove**. All of H1–H7 test **Point 1 only**
 | Risk | Impact | Mitigation |
 |---|---|---|
 | API cost on full validation set | High spend | Staged subsets; cache LLM responses |
-| Non-deterministic LLM outputs | Irreproducible results | `temperature=0`; log raw completions; optional rerun |
+| Non-deterministic LLM outputs | Irreproducible results | `temperature=0` and `reasoning_effort=none` on `gpt-6.1-terra`; log raw completions; optional rerun |
 | Multi-agent prompt bloat | Unfair token comparison | Cap context per agent; log prompt sizes |
 | Rate limits | Failed runs | Exponential backoff; resume from checkpoint |
 | Answer extraction errors | Scoring noise | Strict output format (`FINAL ANSWER: ...`); parser tests |
 | Overfitting prompts to subset | Misleading conclusions | Hold out a separate 500-ID subset for final eval |
+| Weak single-agent prompt | False multi-agent win | Give the single agent a good guided prompt; keep prompt quality fair across arms (§2.5, §7.2.6) |
 
 ---
 
@@ -828,9 +860,9 @@ Aligned with **§2 What We Want to Prove**. All of H1–H7 test **Point 1 only**
 | **Phase 0 — Setup** | 2–3 days | Dataset loader, LLM client, eval metrics |
 | **Phase 1 — Single agent** | 2–3 days | Working single-agent + smoke test results |
 | **Phase 2 — Multi agent** | 4–5 days | Code supervisor + 3 sub-agents (custom workflow) |
-| **Phase 3 — Pilot** | 2 days | 500-question comparison report |
-| **Phase 4 — Full benchmark** | 2–3 days | Full validation run + analysis notebook |
-| **Phase 5 — Write-up** | 1–2 days | Final report with recommendations, an AI acknowledgement (§9.6), and a bibliography (§9.7) |
+| **Phase 3 — Pilot** | 2 days | 500-question `comparison.md`; notes added to `report/notes-for-reports.md` |
+| **Phase 4 — Full benchmark** | 2–3 days | Full validation run + analysis notebook; notes updated |
+| **Phase 5 — Write-up** | 1–2 days | `report/report.md` with recommendations, an AI acknowledgement (§9.6), and a bibliography (§9.7) |
 
 **Total estimate:** ~2–3 weeks
 
@@ -838,7 +870,7 @@ Aligned with **§2 What We Want to Prove**. All of H1–H7 test **Point 1 only**
 
 ## 14. Open Questions
 
-1. **Which base model(s)?** Start with one capable model (GPT-4o or Claude Sonnet) + one budget model for cost sensitivity analysis.
+1. **Which base model(s)?** Decided for the first run: `gpt-6.1-terra` with `temperature: 0` and `reasoning_effort: none` (§7). A later second-model run should add one cheaper model, such as `gpt-6-luna`, for cost sensitivity and H7.
 2. **Retriever strategy:** LLM-based paragraph ranking vs embedding similarity — affects fairness if only multi-agent gets embeddings.
 3. **Verifier loop:** Decided in §7.2.7 — one gap-fix retry, then stop. A repeated verifier issue stops immediately. No further rounds.
 4. **Answer format:** Free-form vs forced `FINAL ANSWER: <short phrase>` — recommend forced format for reliable EM.

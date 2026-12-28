@@ -1,1 +1,7 @@
-# Multi-agent workflow config: top_k paragraphs, max_rounds, verifier retry policy, handoff settings.
+# Multi-agent workflow caps (§7.2.7). max_output_tokens lives in experiment.yaml
+# so the single-agent and multi-agent arms share the same per-call output limit.
+
+top_k: 3
+max_rounds: 6
+max_retries: 1
+max_total_tokens: 20000

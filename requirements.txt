@@ -1,1 +1,4 @@
-# Python dependencies: datasets, LLM SDKs, PyYAML, and evaluation utilities.
+# Python dependencies for dataset loading, the OpenAI client, and YAML configs.
+datasets==5.2.0
+openai==3.76.1
+PyYAML==6.0.5

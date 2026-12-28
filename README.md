@@ -1,8 +1,55 @@
 # Single-Agent vs Multi-Agent on HotpotQA
 
-Benchmark of two LLM question-answering architectures on [HotpotQA](https://huggingface.co/datasets/hotpotqa/hotpot_qa) distractor examples (10 paragraphs: 2 gold, 8 distractors). One arm is a single agent. The other is a fixed workflow of sub-agents run by a code supervisor. Both use the same base model, temperature, and max output tokens.
+Benchmark of two LLM question-answering architectures on [HotpotQA](https://huggingface.co/datasets/hotpotqa/hotpot_qa) distractor examples (10 paragraphs: 2 gold, 8 distractors). One arm is a single agent. The other is a fixed workflow of sub-agents run by a code supervisor. Both use the same base model, temperature, and max output tokens. Both arms also get good prompts. The single agent is a strong baseline, so a multi-agent quality win can be read as scoped context, not as a weak opposing prompt.
 
 Design detail is in [PRD.md](PRD.md). The three diagrams below match §7.1, §7.2.2, and §7.2.8.
+
+## Why this dataset
+
+We use HotpotQA distractor because the questions are **multi-hop**, and each question comes with **distractor** paragraphs.
+
+**Multi-hop** means one paragraph is not enough. The answer needs facts from two places.
+
+Simple example:
+
+> Were Scott Derrickson and Ed Wood of the same nationality?
+
+- Hop 1: find Derrickson's nationality. He is American.
+- Hop 2: find Ed Wood's nationality. He is American.
+- Answer: `yes`.
+
+**Distractors** are extra paragraphs. Each question has 10 paragraphs. 2 hold the needed facts. 8 are related text that can mislead.
+
+This setup fits the two arms we compare:
+
+- The **single agent** sees all 10 paragraphs, finds the useful facts, and answers.
+- The **multi-agent** path splits the work. The retriever picks a few paragraphs. The reasoner answers from those. The verifier checks the cited sentences. If the check fails, the supervisor can hand the work back to the reasoner once.
+
+Both arms get the same question and the same 10 paragraphs. We then compare the answers with the gold answer.
+
+## Why cite paragraph and sentence indices
+
+Each paragraph and sentence gets a number in the prompt:
+
+```text
+[2] Scott Derrickson
+[2.0] Scott Derrickson is an American film director.
+
+[7] Ed Wood
+[7.0] Edward Davis Wood Jr. was an American filmmaker.
+```
+
+`[2]` is the paragraph. `[2.0]` is a sentence in that paragraph.
+
+The multi-agent stages pass these numbers when they hand work on:
+
+1. The retriever returns paragraph indices, for example `[2, 7]`.
+2. The supervisor keeps only those paragraphs.
+3. The reasoner returns the answer plus sentence indices, for example `[2.0]` and `[7.0]`.
+4. The supervisor looks up those sentences and gives only them to the verifier.
+5. If the verifier fails, the retry handoff still uses the same paragraph indices and the prior sentence citations.
+
+The single agent sees the same numbered paragraphs. Its required output is still `FINAL ANSWER: ...`. The multi-agent path needs the indices so each stage can tell the supervisor which text to keep.
 
 ## Architectures
 
@@ -60,6 +107,12 @@ flowchart LR
 ```
 
 ## Prompt drafts
+
+Both arms need **fair, good prompts**. The null hypothesis is that multi-agent does not beat a well-prompted single agent (PRD §2.5). So the single-agent prompt must be strong: guided steps, constraints, and a strict output line. Do not weaken it to help the split win.
+
+A good prompt here is not a tool-calling refund template. This run has no tools. Each prompt still needs a role, the steps for that stage, what the stage must not do, and one parseable output.
+
+If few-shot examples are added later, add the same kind of short examples to both answering prompts, and do not take those examples from the eval subset.
 
 A prompt for the single agent and for every sub-agent uses the same blocks:
 

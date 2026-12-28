@@ -1,1 +1,16 @@
-# Per-model token pricing (USD per 1M input/output tokens) for estimated experiment cost.
+# USD per 1M tokens. Standard rates as of 2026-12-26.
+# gpt-6.1-terra: https://developers.openai.com/api/docs/pricing
+# gpt-6-luna: budget model for a later cost-sensitivity run (§14).
+# claude-sonnet-4-6: kept for a later second-model comparison.
+
+gpt-6.1-terra:
+  input_per_1m: 1.00
+  output_per_1m: 5.00
+
+gpt-6-luna:
+  input_per_1m: 0.10
+  output_per_1m: 0.50
+
+claude-sonnet-4-6:
+  input_per_1m: 3.00
+  output_per_1m: 15.00

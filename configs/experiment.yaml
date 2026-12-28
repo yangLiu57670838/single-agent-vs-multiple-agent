@@ -1,1 +1,19 @@
-# Default experiment config: model, temperature, subset path, architecture toggle (single | multi).
+# Shared experiment settings. Both architectures use this model, temperature, and output cap.
+# First model: gpt-6.1-terra. GPT-4o shuts down on 2027-01-14, and current Sonnet
+# models reject temperature. Terra accepts temperature 0 when reasoning_effort is none.
+
+dataset:
+  name: hotpotqa/hotpot_qa
+  config: distractor
+  split: validation
+
+subset_path: data/subsets/validation_50.json
+architecture: single  # single | multi
+seed: 42
+
+model: gpt-6.1-terra
+provider: openai
+temperature: 0
+reasoning_effort: none
+max_output_tokens: 1024
+max_turns: 3  # single-agent round-trip cap (§7.1)
