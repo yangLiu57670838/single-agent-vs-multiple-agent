@@ -45,7 +45,7 @@ Working notes for `report/report.md`. Add an entry when a decision, failed run, 
 
 - **Done.** `src/dataset/hotpot.py` loads HotpotQA distractor validation and formats paragraphs as `[index] Title` plus sentence labels `[index.sentence_index]`.
 - **Checked.** Validation load returned 7,405 examples. The first example has 10 paragraphs.
-- **Caveat.** Subset ID files are still placeholders. Both architectures must later run on the same saved IDs.
+- **Caveat.** Both architectures must later run on the same saved subset IDs.
 
 ### 2026-12-28 — Phase 0 — Fair, good prompts
 
@@ -66,8 +66,51 @@ Working notes for `report/report.md`. Add an entry when a decision, failed run, 
 - **Draft sentence.** We used HotpotQA distractor because its multi-hop questions and extra paragraphs match a retrieve-then-reason split, and the multi-agent stages cite paragraph and sentence indices when they pass work to the next stage.
 - **Report use.** In Setup, say why this dataset fits the single-agent vs multi-agent test. Say that multi-agent citations use `[paragraph]` and `[paragraph.sentence]` labels.
 
+### 2026-12-28 — Phase 0 — EM / F1 scoring
+
+- **Done.** `src/eval/metrics.py` scores answers with official HotpotQA normalization, Exact Match, and token F1.
+- **Normalization.** Lowercase, remove punctuation, remove `a` / `an` / `the`, collapse whitespace.
+- **Yes/no rule.** If either side is `yes`, `no`, or `noanswer` and the two sides differ, F1 is 0. This matches `hotpot_evaluate_v1.py`.
+- **Checked.** `"The Chief of Protocol."` matches `"chief of protocol"`. `"yes"` vs `"no"` scores 0. `"Shirley Temple"` vs `"Shirley Temple Black"` has EM 0 and F1 0.8.
+- **Draft sentence.** Answers were scored with official HotpotQA normalization, Exact Match, and token F1.
+
+### 2026-12-28 — Phase 0 — Metrics list, and why we normalize
+
+- **Decision.** Every run reports quality, reliability, delay, and cost. Both arms use the same metrics.
+- **Quality.** Exact Match (EM) and token F1 after normalization. Also break down by `type` and `level`.
+- **Reliability.** Hallucination rate and mis-citation rate. Supporting Facts EM / F1 is optional later.
+- **Delay.** End-to-end latency, LLM call latency, orchestration overhead, p50 and p95.
+- **Cost.** Input, output, and total tokens; LLM call count; estimated USD; cost per correct answer; EM per 1k tokens.
+- **Why normalize.** The model may write `The Chief of Protocol.` when gold is `Chief of Protocol`. Cleaning both sides first stops capitals, a period, or `the` from counting as a wrong answer.
+- **Simple example.** Gold: `Chief of Protocol`. Model: `The Chief of Protocol.` After lowercase, remove punctuation, remove `the`, and collapse spaces, both become `chief of protocol`. EM = 1.
+- **Partial credit.** Gold `Shirley Temple Black` vs model `Shirley Temple`: EM = 0, F1 gives partial credit for the overlapping words.
+- **Draft sentence.** We cleaned each predicted answer and the gold answer before scoring EM and F1, and we also logged delay and token cost for both architectures.
+- **Report use.** In Setup, list the metrics. In Quality, say that answers were normalized before comparison with gold. Do not invent scores here.
+
+### 2026-12-28 — Phase 0 — Subset IDs
+
+- **Done.** `scripts/generate_subsets.py` wrote `data/subsets/validation_50.json` and `validation_500.json` with seed 42.
+- **Checked.** 50 unique IDs, 500 unique IDs, all from the 7,405 validation examples. The 50 smoke IDs are the first 50 of the 500 pilot IDs.
+- **Decision.** Both architectures must use these saved ID files. Do not resample at run time.
+- **Why only part of the questions.** Full validation has 7,405 questions. Running all of them on both arms costs more tokens and time. We start with a shuffled subset, then grow.
+- **How.** Load the 7,405 Hugging Face validation IDs, shuffle with seed 42, save 50 IDs for smoke and 500 IDs for the pilot. The final run uses all 7,405.
+- **Stages.** 50 smoke → 500 pilot → 7,405 full validation.
+- **Draft sentence.** To save cost, we shuffled HotpotQA distractor validation with seed 42 and first evaluated 50 questions, then 500, then the full 7,405.
+- **Report use.** In Setup, say the early runs used a fixed shuffled subset, and the final benchmark used the full validation split.
+- **Superseded.** The 2026-12-28 scope cut below replaces the 500 / 7,405 plan.
+
+### 2026-12-28 — Phase 0 — Scope cut: 50 smoke, then 1,000 for the report
+
+- **Decision.** Smoke-run 50 questions first. The final report uses a fixed 1,000-question sample. Do not run the full 7,405 validation set.
+- **Why.** A full both-arm Terra run is roughly tens of dollars, plus reruns. 50 is enough to debug. 1,000 is enough for a sample comparison of quality, delay, and cost.
+- **How.** Shuffle the 7,405 Hugging Face validation IDs with seed 42. Save 50 IDs in `data/subsets/validation_50.json` and 1,000 IDs in `data/subsets/validation_1000.json`. The 50 smoke IDs are the first 50 of the 1,000.
+- **Cleanup.** Removed unused `data/subsets/validation_500.json`. The current ID files are 50 and 1,000.
+- **Caveat.** Report numbers are from 1,000 questions, not from the full validation split. Say that in Setup.
+- **Fairness.** Debug prompts on the 50. Do not retune prompts on the 1,000 after seeing those scores.
+- **Draft sentence.** To save cost, we shuffled HotpotQA distractor validation with seed 42, smoke-tested 50 questions, and wrote the report from a fixed 1,000-question sample. We did not run the full 7,405 set.
+- **Report use.** In Setup, name the 50 and 1,000 files, and state that the full 7,405 run was skipped.
+
 ### 2026-12-26 — Phase 0 — Still to do
 
-- Generate deterministic `validation_50.json` and `validation_500.json`.
-- Implement the shared LLM client, EM/F1 scoring, single-agent solver, and multi-agent workflow.
+- Implement the shared LLM client, single-agent solver, and multi-agent workflow.
 - No experiment numbers exist yet. `report/report.md` stays a draft until a scored run is logged.

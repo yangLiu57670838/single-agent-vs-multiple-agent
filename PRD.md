@@ -219,15 +219,16 @@ Use the **distractor** config for v1 because:
 
 ### 6.4 Evaluation Subset
 
-To control cost during development:
+To control cost, this project does **not** run the full 7,405 validation questions.
 
 | Phase | Split | Size | Purpose |
 |---|---|---|---|
 | **Dev / smoke** | `validation` | 50 | Fast iteration, CI |
-| **Pilot** | `validation` | 500 | Initial comparison |
-| **Full run** | `validation` | 7,405 | Final benchmark |
+| **Report run** | `validation` | 1,000 | Final comparison for `report/report.md` |
 
-Subset selection must be **deterministic** (fixed seed, saved `subset_ids.json`) so both architectures run on identical questions.
+The full 7,405 validation split stays out of scope for v1. The report must say the numbers come from a fixed 1,000-question sample, not from the full validation set.
+
+Subset selection must be **deterministic** (fixed seed, saved ID files) so both architectures run on identical questions. Shuffle the 7,405 validation IDs with seed 42. The 50 smoke IDs are the first 50 of the same shuffled 1,000.
 
 ### 6.5 Context Formatting
 
@@ -727,7 +728,7 @@ single-agent-vs-multiple-agent/
 ├── data/
 │   └── subsets/
 │       ├── validation_50.json
-│       └── validation_500.json
+│       └── validation_1000.json
 ├── src/
 │   ├── dataset/
 │   │   └── hotpot.py             # load & format HotpotQA
@@ -773,17 +774,17 @@ single-agent-vs-multiple-agent/
 ### 10.1 CLI (target)
 
 ```bash
-# Run single-agent on 500-question pilot
+# Run single-agent on the 1,000-question report set
 python -m src.runner.experiment \
   --architecture single \
-  --subset data/subsets/validation_500.json \
+  --subset data/subsets/validation_1000.json \
   --model gpt-6.1-terra \
   --output results/run_001/single
 
 # Run multi-agent on same subset
 python -m src.runner.experiment \
   --architecture multi \
-  --subset data/subsets/validation_500.json \
+  --subset data/subsets/validation_1000.json \
   --model gpt-6.1-terra \
   --output results/run_001/multi
 
@@ -815,7 +816,7 @@ python -m src.eval.compare \
 
 ### 11.2 Benchmark Complete (v1.1)
 
-- [ ] Full 7,405 validation run for both architectures
+- [ ] 1,000-question validation sample run for both architectures
 - [ ] Breakdown by type and level
 - [ ] Per-agent token/latency breakdown for multi-agent
 - [ ] At least 2 models tested (e.g. `gpt-6.1-terra` + one cheaper model such as `gpt-6-luna`)
@@ -843,12 +844,12 @@ Aligned with **§2 What We Want to Prove**. All of H1–H7 test **Point 1 only**
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| API cost on full validation set | High spend | Staged subsets; cache LLM responses |
+| API cost on full validation set | High spend | Smoke 50, then a 1,000-question report sample; skip the full 7,405 run; cache LLM responses |
 | Non-deterministic LLM outputs | Irreproducible results | `temperature=0` and `reasoning_effort=none` on `gpt-6.1-terra`; log raw completions; optional rerun |
 | Multi-agent prompt bloat | Unfair token comparison | Cap context per agent; log prompt sizes |
 | Rate limits | Failed runs | Exponential backoff; resume from checkpoint |
 | Answer extraction errors | Scoring noise | Strict output format (`FINAL ANSWER: ...`); parser tests |
-| Overfitting prompts to subset | Misleading conclusions | Hold out a separate 500-ID subset for final eval |
+| Overfitting prompts to subset | Misleading conclusions | Debug on the 50-question smoke set. Do not retune prompts on the 1,000 report IDs after seeing those scores |
 | Weak single-agent prompt | False multi-agent win | Give the single agent a good guided prompt; keep prompt quality fair across arms (§2.5, §7.2.6) |
 
 ---
@@ -860,8 +861,8 @@ Aligned with **§2 What We Want to Prove**. All of H1–H7 test **Point 1 only**
 | **Phase 0 — Setup** | 2–3 days | Dataset loader, LLM client, eval metrics |
 | **Phase 1 — Single agent** | 2–3 days | Working single-agent + smoke test results |
 | **Phase 2 — Multi agent** | 4–5 days | Code supervisor + 3 sub-agents (custom workflow) |
-| **Phase 3 — Pilot** | 2 days | 500-question `comparison.md`; notes added to `report/notes-for-reports.md` |
-| **Phase 4 — Full benchmark** | 2–3 days | Full validation run + analysis notebook; notes updated |
+| **Phase 3 — Report run** | 2 days | 1,000-question `comparison.md`; notes added to `report/notes-for-reports.md` |
+| **Phase 4 — Analysis** | 1–2 days | Breakdowns and analysis notebook on the 1,000-question run; notes updated. No full 7,405 run |
 | **Phase 5 — Write-up** | 1–2 days | `report/report.md` with recommendations, an AI acknowledgement (§9.6), and a bibliography (§9.7) |
 
 **Total estimate:** ~2–3 weeks

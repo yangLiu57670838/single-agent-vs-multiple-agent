@@ -27,6 +27,31 @@ This setup fits the two arms we compare:
 
 Both arms get the same question and the same 10 paragraphs. We then compare the answers with the gold answer.
 
+## Why we use only part of the questions
+
+Hugging Face HotpotQA distractor **validation** has **7,405** questions. Running every question on both arms costs more tokens and time. So we use a smaller fixed sample.
+
+We do **not** take the first 50 questions in file order. We **shuffle** the 7,405 validation IDs with seed `42`, then keep a saved list. Both arms later run on that same list.
+
+| Stage | Size | File | Why |
+|---|---|---|---|
+| Smoke | **50** | `data/subsets/validation_50.json` | Cheap check that the code runs |
+| Report | **1,000** | `data/subsets/validation_1000.json` | Final comparison for the report |
+
+We do **not** run the full 7,405 questions. The report numbers come from the 1,000-question sample.
+
+The 50 IDs are the first 50 of the same shuffled 1,000. The smoke set sits inside the report set.
+
+Simple picture:
+
+1. Load 7,405 validation IDs from Hugging Face.
+2. Shuffle them with seed 42.
+3. Save 50 IDs, then 1,000 IDs.
+4. Smoke-test both architectures on the 50.
+5. Run both architectures on the 1,000 and write the report from that run.
+
+The script is `scripts/generate_subsets.py`. Do not reshuffle at run time. If the two arms see different questions, the comparison is unfair.
+
 ## Why cite paragraph and sentence indices
 
 Each paragraph and sentence gets a number in the prompt:
@@ -50,6 +75,85 @@ The multi-agent stages pass these numbers when they hand work on:
 5. If the verifier fails, the retry handoff still uses the same paragraph indices and the prior sentence citations.
 
 The single agent sees the same numbered paragraphs. Its required output is still `FINAL ANSWER: ...`. The multi-agent path needs the indices so each stage can tell the supervisor which text to keep.
+
+## Metrics we will evaluate
+
+We score every run on three groups: **quality**, **delay**, and **cost**. Quality is the main test. Delay and cost say whether a quality gain is worth the extra work.
+
+### Quality
+
+| Metric | What it asks |
+|---|---|
+| **Exact Match (EM)** | After cleaning, is the answer exactly the gold answer? |
+| **Token F1** | After cleaning, how many answer words overlap with the gold answer? |
+| **Breakdowns** | Same EM / F1 by question type (`bridge`, `comparison`) and level (`easy`, `medium`, `hard`) |
+
+### Reliability
+
+| Metric | What it asks |
+|---|---|
+| **Hallucination rate** | Did the answer use a fact that is not in the given paragraphs? |
+| **Mis-citation rate** | Did the answer point at the wrong paragraph or sentence? |
+| **Supporting Facts EM / F1** | Optional later score: do the cited sentences match the gold supporting facts? |
+
+### Delay
+
+| Metric | What it asks |
+|---|---|
+| **End-to-end latency** | How long from start to final answer? |
+| **LLM call latency** | How long did each model call take? |
+| **Orchestration overhead** | How much time did the supervisor spend outside model calls? |
+| **p50 / p95** | Typical time, and slow-tail time |
+
+### Cost
+
+| Metric | What it asks |
+|---|---|
+| **Input / output / total tokens** | How many tokens did the run use? |
+| **LLM calls** | How many model round-trips per question? |
+| **Estimated USD** | Token cost from `configs/pricing.yaml` |
+| **Cost per correct answer** | Total cost divided by the number of EM-correct answers |
+| **EM per 1k tokens** | How much answer quality we get per 1,000 tokens |
+
+Both arms use the same metrics. A multi-agent win on EM only counts if we also show the extra delay and cost.
+
+## Normalize the answer before comparing with gold
+
+The model may add capitals, a period, or a small word like `the`. Those should not count as a wrong answer. So we **clean both strings first**, then compare.
+
+Simple example.
+
+Gold answer:
+
+```text
+Chief of Protocol
+```
+
+Model answer:
+
+```text
+The Chief of Protocol.
+```
+
+Cleaning steps:
+
+1. Lowercase: `the chief of protocol.`
+2. Remove punctuation: `the chief of protocol`
+3. Remove `a` / `an` / `the`: `chief of protocol`
+4. Collapse extra spaces: `chief of protocol`
+
+The gold answer becomes the same string: `chief of protocol`.
+
+Now they match, so **EM = 1**.
+
+If the model said `Shirley Temple` and the gold answer is `Shirley Temple Black`:
+
+- After cleaning they still differ, so **EM = 0**
+- Two of the three gold words are present, so **F1** gives partial credit
+
+Yes/no answers stay strict. Gold `yes` and model `yes` match. Gold `yes` and model `no` score 0.
+
+Code for this cleaning and scoring is in `src/eval/metrics.py`.
 
 ## Architectures
 
