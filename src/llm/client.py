@@ -10,6 +10,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Protocol, Sequence
 
+from src.utils.env import load_env
 from src.utils.io import load_experiment_config, load_pricing
 
 Message = Mapping[str, str]
@@ -190,6 +191,7 @@ class LLMClient:
 def _default_openai_client() -> Any:
     from openai import OpenAI
 
+    load_env()
     return OpenAI()
 
 

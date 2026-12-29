@@ -14,11 +14,13 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Set an OpenAI API key before any live model call:
+Set an OpenAI API key before any live model call. Copy the example file and paste your key into `.env`:
 
 ```bash
-export OPENAI_API_KEY=your_key_here
+cp .env.example .env
 ```
+
+`.env` is gitignored. The runner loads it automatically. An already exported `OPENAI_API_KEY` still wins over the file.
 
 The first model is `gpt-6.1-terra`. Shared call settings live in `configs/experiment.yaml`: `temperature: 0`, `reasoning_effort: none`, `max_output_tokens: 1024`. Why we pick this model, and why temperature is `0`, is in [Why this model, and why temperature 0](#why-this-model-and-why-temperature-0).
 

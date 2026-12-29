@@ -12,6 +12,7 @@ from src.dataset.hotpot import HotpotExample, load_hotpot_subset
 from src.eval.metrics import score_answer, summarize_run
 from src.eval.reliability import score_reliability
 from src.llm.client import LLMClient
+from src.utils.env import load_env
 from src.utils.io import (
     REPO_ROOT,
     append_jsonl,
@@ -169,6 +170,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
+    load_env()
     args = parse_args()
     if args.architecture != "single":
         raise SystemExit(

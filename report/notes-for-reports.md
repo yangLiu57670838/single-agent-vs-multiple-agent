@@ -162,6 +162,12 @@ Working notes for `report/report.md`. Add an entry when a decision, failed run, 
 - **Draft sentence.** The single-agent baseline saw all 10 paragraphs on every turn, used a guided prompt, and had to end with `FINAL ANSWER:`.
 - **Still to do.** Run the 50-question smoke set with a live model, then implement the multi-agent workflow.
 
+### 2026-12-29 — Phase 1 — Load OPENAI_API_KEY from .env
+
+- **Decision.** Live runs read `OPENAI_API_KEY` from a gitignored `.env` file. `.env.example` is the committed template.
+- **Why.** The key should stay out of source files and shell history when possible. The runner and the shared LLM client load `.env` automatically.
+- **Rule.** An already exported environment variable wins over the file. Do not commit `.env`.
+
 ### 2026-12-26 — Phase 0 — Still to do
 
 - Implement the single-agent solver and multi-agent workflow.
