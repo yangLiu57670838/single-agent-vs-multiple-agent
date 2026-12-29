@@ -110,7 +110,28 @@ Working notes for `report/report.md`. Add an entry when a decision, failed run, 
 - **Draft sentence.** To save cost, we shuffled HotpotQA distractor validation with seed 42, smoke-tested 50 questions, and wrote the report from a fixed 1,000-question sample. We did not run the full 7,405 set.
 - **Report use.** In Setup, name the 50 and 1,000 files, and state that the full 7,405 run was skipped.
 
+### 2026-12-28 — Phase 0 — Shared LLM client and I/O helpers
+
+- **Done.** `src/llm/client.py` is the shared wrapper for every model call. `src/utils/io.py` loads YAML configs and reads/writes JSONL logs.
+- **Call settings.** The client reads `gpt-6.1-terra`, `temperature: 0`, `reasoning_effort: none`, and `max_output_tokens: 1024` from `configs/experiment.yaml`.
+- **Logged per call.** Input tokens, output tokens, latency, and estimated USD from `configs/pricing.yaml`.
+- **Hook.** Optional before/after hooks sit on the client. Budget checks can attach later. No live API call was made in this step.
+- **Checked.** A fake completion returned usage, cost, and hook events. Config load and JSONL round-trip also passed.
+- **Draft sentence.** Both architectures used one shared LLM client with the same model settings, and each call logged tokens, latency, and estimated cost.
+
+### 2026-12-29 — Phase 0 — Cost metrics
+
+- **Decision.** Every run logs token and USD cost for both architectures. Multi-agent also logs per-agent tokens.
+- **Per call.** `src/llm/client.py` records input tokens, output tokens, total tokens, latency, and estimated USD.
+- **Per question.** Also log LLM call count. Multi-agent expected to use more calls and more tokens (H5, about ≥1.5× tokens).
+- **Prices.** `gpt-6.1-terra`: $1.00 / 1M input, $5.00 / 1M output. Later `gpt-6-luna`: $0.10 / $0.50.
+- **Formula.** `(input_tokens × input_price + output_tokens × output_price) / 1,000,000`.
+- **Simple example.** Terra call with 1,000 input tokens and 20 output tokens costs `$0.0011`.
+- **Efficiency.** Cost per correct answer = total cost / EM-correct count. EM per 1k tokens = EM / (total_tokens / 1000). EM per second = EM / latency_seconds.
+- **Draft sentence.** We estimated cost from logged tokens and `configs/pricing.yaml`, then compared cost per correct answer and EM per 1k tokens across the two architectures.
+- **Report use.** In Cost, show tokens, USD, call count, per-agent breakdown, and the efficiency ratios. Do not invent run numbers here.
+
 ### 2026-12-26 — Phase 0 — Still to do
 
-- Implement the shared LLM client, single-agent solver, and multi-agent workflow.
+- Implement the single-agent solver and multi-agent workflow.
 - No experiment numbers exist yet. `report/report.md` stays a draft until a scored run is logged.

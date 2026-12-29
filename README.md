@@ -107,15 +107,54 @@ We score every run on three groups: **quality**, **delay**, and **cost**. Qualit
 
 ### Cost
 
+Cost comes from tokens. Every model call goes through `src/llm/client.py`, which logs input tokens, output tokens, and estimated USD.
+
 | Metric | What it asks |
 |---|---|
-| **Input / output / total tokens** | How many tokens did the run use? |
+| **Input tokens** | How many prompt tokens were sent to the model? |
+| **Output tokens** | How many completion tokens came back? |
+| **Total tokens** | Input + output for that question |
 | **LLM calls** | How many model round-trips per question? |
 | **Estimated USD** | Token cost from `configs/pricing.yaml` |
+| **Per-agent tokens** | For multi-agent: how many tokens did retriever, reasoner, and verifier each use? |
 | **Cost per correct answer** | Total cost divided by the number of EM-correct answers |
 | **EM per 1k tokens** | How much answer quality we get per 1,000 tokens |
+| **EM per second** | How much answer quality we get per second of latency |
 
-Both arms use the same metrics. A multi-agent win on EM only counts if we also show the extra delay and cost.
+**Price table** (`configs/pricing.yaml`, USD per 1 million tokens):
+
+| Model | Input | Output |
+|---|---|---|
+| `gpt-6.1-terra` | $1.00 | $5.00 |
+| `gpt-6-luna` | $0.10 | $0.50 |
+
+**Cost formula**
+
+```text
+estimated_cost_usd =
+  (input_tokens × input_price + output_tokens × output_price) / 1,000,000
+```
+
+Simple example, one Terra call:
+
+- Input: 1,000 tokens
+- Output: 20 tokens
+
+```text
+(1000 × 1.00 + 20 × 5.00) / 1,000,000 = $0.0011
+```
+
+Output tokens cost 5× input tokens, so a long answer raises the bill faster than a long prompt.
+
+**Efficiency formulas**
+
+```text
+cost per correct answer = total_cost / number_of_EM_correct_answers
+EM per 1k tokens        = EM / (total_tokens / 1000)
+EM per second           = EM / latency_seconds
+```
+
+Both arms use the same metrics. A multi-agent win on EM only counts if we also show the extra delay and cost. Multi-agent is expected to use more tokens, because each stage sends its own prompt.
 
 ## Normalize the answer before comparing with gold
 
