@@ -20,7 +20,7 @@ Set an OpenAI API key before any live model call:
 export OPENAI_API_KEY=your_key_here
 ```
 
-The first model is `gpt-6.1-terra`. Shared call settings live in `configs/experiment.yaml`: `temperature: 0`, `reasoning_effort: none`, `max_output_tokens: 1024`.
+The first model is `gpt-6.1-terra`. Shared call settings live in `configs/experiment.yaml`: `temperature: 0`, `reasoning_effort: none`, `max_output_tokens: 1024`. Why we pick this model, and why temperature is `0`, is in [Why this model, and why temperature 0](#why-this-model-and-why-temperature-0).
 
 Load the saved smoke IDs, then the matching HotpotQA examples:
 
@@ -38,7 +38,19 @@ Run the setup tests:
 python -m pytest
 ```
 
-The experiment CLI in PRD §10.1 is the next implementation step. After a scored run exists, generate the per-run comparison with:
+Run the single-agent smoke set:
+
+```bash
+python -m src.runner.experiment \
+  --architecture single \
+  --subset data/subsets/validation_50.json \
+  --model gpt-6.1-terra \
+  --output results/run_smoke/single
+```
+
+Use `--limit 1` to try one question first. The runner resumes from `predictions.jsonl` if a run stops early. Pass `--no-resume` to start that output directory over.
+
+The multi-agent arm is the next implementation step. After both arms have a scored run, generate the per-run comparison with:
 
 ```bash
 python -m src.eval.compare \
@@ -48,6 +60,34 @@ python -m src.eval.compare \
 ```
 
 That command writes `comparison.md` and `comparison.json`. It does not write `report/report.md`.
+
+## Why this model, and why temperature 0
+
+The first run uses **`gpt-6.1-terra`**. Both arms share that one model, the same temperature, and the same output cap. The independent variable is architecture. If the two arms used different models or different sampling settings, a quality gap could come from those settings.
+
+We pick Terra for three reasons.
+
+1. **It is a current capable model.** GPT-4o is scheduled to shut down on the OpenAI API on **2027-01-14**. A first run on GPT-4o would stop working soon after this project starts.
+2. **It still accepts `temperature: 0`.** This benchmark holds temperature at `0` (see below). On `gpt-6.1-terra`, that setting is accepted only when **`reasoning_effort` is `none`**. Terra supports `none`. Some stronger GPT-6 models, such as GPT-6 Astra and GPT-6.1 Sol, do not. Current Claude Sonnet models reject `temperature`.
+3. **The cheaper model is saved for a later run.** `gpt-6-luna` is cheaper and also supports `reasoning_effort: none`. The plan uses Luna later for cost sensitivity and H7: the multi-agent advantage should shrink as the base model gets stronger.
+
+Shared call settings:
+
+```yaml
+model: gpt-6.1-terra
+temperature: 0
+reasoning_effort: none
+max_output_tokens: 1024
+```
+
+**Why temperature 0.** Temperature controls how widely the model samples the next token. Higher temperature makes answers more random. If one arm sampled more widely than the other, an Exact Match gap could come from that randomness.
+
+`temperature: 0` makes each call pick the highest-probability token. That cuts run-to-run answer flips on the same question. It matters here because:
+
+- **EM is binary.** A small wording change can flip a question from correct to wrong.
+- **The smoke set is only 50 questions.** A few random flips can move the score enough to look like a real architecture difference.
+
+Temperature stays in `configs/experiment.yaml`, so both arms read the same value. Temperature `0` reduces variance. It does not make the API fully deterministic, so raw completions are still logged.
 
 ## Why this dataset
 

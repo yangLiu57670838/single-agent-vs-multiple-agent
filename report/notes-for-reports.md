@@ -41,6 +41,16 @@ Working notes for `report/report.md`. Add an entry when a decision, failed run, 
 - **Why.** The independent variable is architecture. If one arm sampled more widely, an EM gap could come from noise. Temperature `0` cuts run-to-run flips. It does not make the API fully deterministic, so raw completions still need to be logged.
 - **Draft sentence.** Both arms used temperature 0 so a quality difference can be read as an architecture difference, not a sampling difference.
 
+### 2026-12-29 — Phase 0 — Why Terra, and why temperature 0
+
+- **Decision.** Keep `gpt-6.1-terra` as the first model, and keep `temperature: 0` with `reasoning_effort: none`. Both arms share those settings from `configs/experiment.yaml`.
+- **Why this GPT model.** Terra is a current capable model that can still run the settings this benchmark needs. GPT-4o shuts down on the OpenAI API on 2027-01-14, so it is a poor first-run choice. On GPT-6 models, `temperature` is accepted only when reasoning effort is `none`. Terra supports `none`. GPT-6 Astra and GPT-6.1 Sol do not. Current Claude Sonnet models reject `temperature`.
+- **Why not Luna first.** `gpt-6-luna` is cheaper (`$0.10` / `$0.50` per 1M tokens) and also supports `reasoning_effort: none`. The first run uses Terra so both architectures share one capable current model. Luna stays planned for a later cost-sensitivity run and for H7: the multi-agent advantage should shrink as the base model gets stronger.
+- **Why temperature 0.** Temperature controls how widely the model samples the next token. If one arm ran hotter than the other, an EM gap could come from sampling noise. `temperature: 0` makes each call pick the highest-probability token, which cuts run-to-run answer flips on the same question. That matters here because EM is binary, and the smoke set is only 50 questions.
+- **Caveat.** Temperature `0` reduces variance. It does not make the API fully deterministic. Raw completions still need to be logged. On Terra, `temperature: 0` is accepted only when `reasoning_effort` is `none`.
+- **Draft sentence.** The first run used `gpt-6.1-terra` with temperature 0 and reasoning effort none, so both architectures shared one current model that still accepts temperature 0, and a quality difference can be read as an architecture difference.
+- **Report use.** In Setup, name `gpt-6.1-terra`, `temperature: 0`, and `reasoning_effort: none`. Say why Terra was chosen, and why temperature was held at 0. Point to `configs/experiment.yaml`. Do not invent run numbers here.
+
 ### 2026-12-26 — Phase 0 — Dataset loader
 
 - **Done.** `src/dataset/hotpot.py` loads HotpotQA distractor validation and formats paragraphs as `[index] Title` plus sentence labels `[index.sentence_index]`.
@@ -141,6 +151,16 @@ Working notes for `report/report.md`. Add an entry when a decision, failed run, 
 - **Checked.** Unit tests cover normalization, parsing, subset order, reliability flags, tracing, and comparison files. No live API call was made.
 - **Draft sentence.** Answers were scored with official HotpotQA EM / F1, and reliability was estimated by checking whether answers and citations were grounded in the provided paragraphs.
 - **Still to do.** Implement the single-agent solver and multi-agent workflow. No experiment numbers exist yet.
+
+### 2026-12-29 — Phase 1 — Single-agent solver and runner
+
+- **Done.** `src/agents/single.py` fills `prompts/single_agent.txt` with the question and all 10 paragraphs, calls the shared client, and stops on `FINAL ANSWER:` or the 3-turn cap.
+- **Done.** `python -m src.runner.experiment --architecture single` writes `predictions.jsonl`, `metrics.json`, and `traces.jsonl`. It resumes from completed IDs unless `--no-resume` is set.
+- **Turn rule.** If a turn has no parseable `FINAL ANSWER:` line, the runner asks the same agent to continue. The 10 paragraphs stay in the conversation. After 3 turns with no parseable answer, the row is marked `incomplete` and scored as an empty prediction.
+- **Citations.** Single-agent citations stay optional and unscored in v1, so mis-citation is left unscored on this arm.
+- **Checked.** Unit tests cover prompt fill, the turn cap, resume, and artifact writing with a fake client. No live API call was made in this step, so there are still no smoke-set scores.
+- **Draft sentence.** The single-agent baseline saw all 10 paragraphs on every turn, used a guided prompt, and had to end with `FINAL ANSWER:`.
+- **Still to do.** Run the 50-question smoke set with a live model, then implement the multi-agent workflow.
 
 ### 2026-12-26 — Phase 0 — Still to do
 
