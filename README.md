@@ -40,7 +40,20 @@ Run the setup tests:
 python -m pytest
 ```
 
-Run the single-agent smoke set:
+Run both arms on the smoke set, then write the comparison files, with one command:
+
+```bash
+python -m src.runner.experiment \
+  --subset data/subsets/validation_50.json \
+  --model gpt-6.1-terra \
+  --output results/run_smoke
+```
+
+`--architecture` defaults to `both`. That command writes `results/run_smoke/single/`, `results/run_smoke/multi/`, `results/run_smoke/comparison.md`, and `results/run_smoke/comparison.json`.
+
+Use `--limit 1` to try one question first. The runner resumes from `predictions.jsonl` if a run stops early. Pass `--no-resume` to start that output directory over. The terminal prints one progress line per question.
+
+To rerun only one arm:
 
 ```bash
 python -m src.runner.experiment \
@@ -50,28 +63,15 @@ python -m src.runner.experiment \
   --output results/run_smoke/single
 ```
 
-Use `--limit 1` to try one question first. The runner resumes from `predictions.jsonl` if a run stops early. Pass `--no-resume` to start that output directory over.
-
-Run the multi-agent smoke set on the same IDs:
+If both arms already finished, rewrite only the comparison files with:
 
 ```bash
 python -m src.runner.experiment \
-  --architecture multi \
-  --subset data/subsets/validation_50.json \
-  --model gpt-6.1-terra \
-  --output results/run_smoke/multi
+  --output results/run_smoke \
+  --compare-only
 ```
 
-After both arms have a scored run, generate the per-run comparison with:
-
-```bash
-python -m src.eval.compare \
-  --single results/run_001/single \
-  --multi results/run_001/multi \
-  --output results/run_001/comparison.md
-```
-
-That command writes `comparison.md` and `comparison.json`. It does not write `report/report.md`.
+The old `python -m src.eval.compare` command still works. These commands write generated numbers only. They do not write `report/report.md`.
 
 ## Why this model, and why temperature 0
 
@@ -148,6 +148,27 @@ Simple picture:
 5. Run both architectures on the 1,000 and write the report from that run.
 
 The script is `scripts/generate_subsets.py`. Do not reshuffle at run time. If the two arms see different questions, the comparison is unfair.
+
+## After the 50-question smoke test
+
+The 50-question smoke rerun was close. After the prompt fix, both arms had EM **0.72**. Multi F1 was 0.856 vs single 0.863. Multi still used more time and tokens. These are smoke numbers, not the report result.
+
+Next, run both arms on the 1,000-question set with `gpt-6.1-terra`:
+
+```bash
+python -m src.runner.experiment \
+  --subset data/subsets/validation_1000.json \
+  --model gpt-6.1-terra \
+  --output results/run_001
+```
+
+Do not retune prompts on those 1,000 IDs after seeing the scores.
+
+If the 1,000-question Terra run shows that multi-agent does not beat the single agent, keep that Terra result as it is. Then run the same 1,000 IDs on the cheaper model `gpt-6-luna`. Both arms still share one model on that second run.
+
+The point of the cheaper-model run is H7: compare whether the gap changes when the model is weaker or cheaper. A stronger model may already ignore the distractor paragraphs, so the split helps less. A cheaper model may need the scoped context more.
+
+Do not switch models just to force a multi-agent win. Report the Terra result first. Then report whether Luna changes the gap.
 
 ## Why cite paragraph and sentence indices
 

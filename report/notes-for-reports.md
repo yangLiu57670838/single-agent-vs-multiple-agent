@@ -206,6 +206,66 @@ Working notes for `report/report.md`. Add an entry when a decision, failed run, 
 - **Draft sentence.** Multi-agent retries once only after the verifier fails. The reasoner then sees the same kept paragraphs plus the fail note, and tries to fix the answer or the citations.
 - **Report use.** In Method, say the retry exists because the verifier can fail. Say the retry reuses the same top-k. Do not say the retry uses a smaller paragraph set than the first reasoner call.
 
+### 2026-12-29 — Phase 2 — Multi-agent smoke run, then prompt fix
+
+- **Done.** Live multi-agent smoke run on `data/subsets/validation_50.json` with `gpt-6.1-terra`. Compared with the single-agent smoke run in `results/run_smoke/comparison.md`.
+- **Pipeline check.** All 50 questions ran retrieve, reason, and verify. 4 questions retried. JSON parsed on every call. Retriever kept both gold paragraphs on all 50.
+- **Smoke numbers.** Multi EM 0.70, F1 0.820. Single EM 0.72, F1 0.863. These are smoke numbers from the old prompts, not the 1,000-question report result.
+- **Clearly broken.** The reasoner sometimes refused with "Cannot be determined from the provided paragraphs." The verifier passed that refusal. On two retries, a correct first answer (`No`, `Bass`) was failed for being implied rather than restated, then the retry wrote "Not established" or "Not stated in the provided paragraphs."
+- **Prompt fix.** `prompts/reasoner.txt` and `prompts/reasoner_retry.txt` now require a short answer, and yes/no when the question asks yes or no. They forbid those refusal phrases. `prompts/verifier.txt` now fails a refusal, and can pass a yes/no that follows from the cited sentences.
+- **Not changed.** Retriever prompt. The gold paragraphs were already in top-k. Other EM misses look like short-answer wording (`Armenia` vs `Armenian`, `Film director` vs `director`), not a broken stage.
+- **Caveat.** The current smoke comparison used the old prompts. Rerun the 50-question multi-agent smoke set before reading those numbers as the fixed pipeline.
+- **Draft sentence.** On the first multi-agent smoke run, retrieve, reason, verify, and retry all ran. The prompts were then tightened so the reasoner must give a short answer, and the verifier must fail a refusal.
+- **Report use.** If the report uses smoke traces, say the first smoke run found refusal answers, and the prompts were fixed on the 50 before any 1,000-question run. Do not mix old-prompt smoke EM with later scores.
+
+### 2026-12-29 — Phase 2 — Multi-agent smoke rerun after prompt fix
+
+- **Done.** Reran the 50-question multi-agent smoke set after the prompt fix. Regenerated `results/run_smoke/comparison.md`.
+- **Pipeline check.** All 50 questions ran retrieve, reason, and verify. 4 questions retried. Retriever kept both gold paragraphs on all 50.
+- **Smoke numbers.** Multi EM 0.72, F1 0.856. Single EM 0.72, F1 0.863. Hallucination 0.04 multi vs 0.08 single. These are smoke numbers, not the 1,000-question report result.
+- **What improved.** The earlier `No` and `Bass` retries now pass. Comparison EM rose from 0.333 to 0.444. Multi EM now matches single EM on this smoke set.
+- **Still open.** One yes/no question still ended as `Cannot be determined` after retry: `5a8778d25542994846c1cd89`. The first reasoner answer was `Yes`. The verifier failed it, and the retry refused. The verifier then failed the refusal, and the run stopped on `same_issue`.
+- **Other misses.** Most remaining EM misses are short-answer wording shared with the single agent, such as `Armenia` vs `Armenian` and `Film director` vs `director`.
+- **Delay and cost.** Multi mean latency about 5.6 s vs 1.6 s single. Multi used 158 LLM calls and about $0.183 vs $0.092 single.
+- **Draft sentence.** After the prompt fix, the 50-question smoke set had multi EM 0.72, matching the single agent, with higher delay and token cost.
+- **Report use.** Use these rerun smoke numbers only as a debug check. The report numbers still come from the 1,000-question run.
+
+### 2026-12-29 — Phase 2 — Plan if the 1,000-question Terra run is close
+
+- **Decision.** After the 50-question smoke test, the result looks close. Next run both arms on the 1,000-question set with `gpt-6.1-terra`. If multi-agent cannot beat the single agent on that Terra run, then switch to the cheaper model `gpt-6-luna` and compare whether the gap changes when the model is weaker or cheaper.
+- **Why.** Smoke EM was 0.72 on both arms after the prompt fix. A strong model may already ignore the 8 distractor paragraphs, so scoped context helps less. A cheaper model may need that split more. This is the planned H7 check.
+- **Order.** Finish and report the Terra 1,000-question result first. Do not retune prompts on those 1,000 IDs. Then run both arms on Luna with the same IDs and the same prompts.
+- **Fairness.** On each run, both arms share one model. Do not give multi-agent Terra and single-agent Luna. Do not keep changing models until multi-agent wins.
+- **How to read it.** Terra tie or single-agent win, then Luna multi-agent win: the split helped more on the weaker or cheaper model. Both runs close: on this task the split did not buy quality, and it still cost more.
+- **Draft sentence.** The 50-question smoke scores were close, so the 1,000-question Terra run comes next. If multi-agent does not beat the single agent there, a later Luna run will check whether the gap changes on a cheaper model.
+- **Report use.** In Setup or Limitations, say the first report run uses Terra. If a Luna run is done, report it as the H7 check, not as a replacement for the Terra result.
+
+### 2026-12-29 — Phase 2 — Smoke lesson: multi-agent risk if sub-agents are weak
+
+- **Decision.** Record the 50-question smoke lesson: multi-agent has more ways to fail if each sub-agent is not designed well. A single well-prompted LLM call can be safer on this small task.
+- **Why this showed up.** The single agent makes one call and keeps that answer. Multi-agent adds retrieve, reason, verify, and one retry. A weak reasoner, a strict verifier, or a bad retry can turn a usable first answer into a worse final answer.
+- **First smoke fail.** The first multi-agent smoke run used the old prompts. Multi EM was 0.70 vs single 0.72. The pipeline ran, and the retriever kept both gold paragraphs. The failures were in the answering and checking prompts.
+- **Fail 1.** Question `5a8778d25542994846c1cd89`: “Has Stefan Edberg won more events than Édouard Roger-Vasselin?” Gold `yes`. Single answered `Yes`. Multi reasoner answered `Cannot be determined from the provided paragraphs.` The verifier passed that refusal.
+- **Fail 2.** Question `5a7f275d55429934daa2fd01`: “Are both Jonathan Marray and Wayne Black British?” Gold `no`. Single answered `No`. Multi first answer was `No`. The verifier failed it because the sentences said Black is from Zimbabwe, but did not use the words “not British.” The retry then answered `Not established`, and the verifier passed that refusal.
+- **Fail 3.** Question `5a810d7655429903bc27b915`: “What instrument does Duff McKagan play on Macy Gray's single, Kissed It?” Gold `bass`. Multi first answer was `Bass`. The verifier failed it because the sentences named him as a bassist and said he featured on the song, but did not restate the instrument on that track. The retry then answered `Not stated in the provided paragraphs`.
+- **Prompt fix.** We changed three prompts on the 50-question set only.
+  - `prompts/reasoner.txt`: always give the best short answer; if the question asks yes or no, answer yes or no; do not answer with “cannot be determined”, “not stated”, or “not established”.
+  - `prompts/reasoner_retry.txt`: keep a yes/no answer as yes or no; do not change a short answer into those refusal phrases.
+  - `prompts/verifier.txt`: fail a refusal; pass a yes/no that follows from the cited sentences even if the sentences do not use the words yes or no.
+- **After the fix.** The rerun multi EM rose to 0.72, matching the single agent. The `No` and `Bass` cases now pass. One refusal remained on the Edberg question after retry.
+- **Caveat.** This is a smoke lesson from 50 hard questions, not the 1,000-question report result. Extra stages add extra failure points. That does not by itself prove multi-agent is worse. It shows the split needs tight sub-agent prompts.
+- **Draft sentence.** The first 50-question multi-agent smoke run showed that a weak reasoner or verifier can refuse, or can overturn a correct first answer. Tightening those prompts raised multi EM from 0.70 to 0.72, matching the single agent on the smoke set.
+- **Report use.** In Discussion or Limitations, say multi-agent has higher failure risk if the sub-agents are poorly designed. Give the first-smoke refusal and retry examples, then say the prompts were fixed on the 50 before the 1,000-question run. Do not treat the smoke scores as the report result.
+
+### 2026-12-29 — Phase 3 — One command for both arms and comparison
+
+- **Decision.** `python -m src.runner.experiment` now defaults to `--architecture both`. One command runs single-agent, then multi-agent, then writes `comparison.md` and `comparison.json`.
+- **Output.** `--output results/run_001` writes `results/run_001/single/`, `results/run_001/multi/`, and the comparison files in `results/run_001/`.
+- **Resume.** The same command resumes unfinished IDs. `--compare-only` rewrites the comparison files without new model calls.
+- **Progress.** The terminal prints one line per question, so a 1,000-question run is visible without tailing `traces.jsonl`.
+- **Draft sentence.** Both architectures were run from one command on the same saved IDs, and the comparison files were written at the end of that run.
+- **Report use.** In Setup, give the one both-arm command. The older one-arm commands remain available.
+
 ### 2026-12-26 — Phase 0 — Still to do
 
 - Implement the single-agent solver and multi-agent workflow.

@@ -23,6 +23,9 @@ Boundaries
 
 Soft constraints
 - Keep the answer a short phrase, a name, a number, or yes/no.
+- Always give the best short answer these paragraphs support.
+- If the question asks yes or no, answer yes or no.
+- Do not answer with "cannot be determined", "not stated", or "not established".
 - Cite the smallest set of sentences that support the answer.
 - When the question needs two hops, cite a sentence for each hop.
 

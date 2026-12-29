@@ -83,6 +83,22 @@ def test_retriever_prompt_sees_all_ten_paragraphs() -> None:
         assert f"[{index}] Title {index}" in prompt
 
 
+def test_reasoner_and_verifier_prompts_forbid_refusal_answers() -> None:
+    example = _example()
+    selected = (example.paragraphs[0], example.paragraphs[2], example.paragraphs[7])
+    reasoner_prompt = build_reasoner_prompt(example, selected)
+    verifier_prompt = build_verifier_prompt(
+        example,
+        answer="yes",
+        citations=(Citation(0, 0), Citation(2, 0)),
+        selected=selected,
+    )
+    assert "cannot be determined" in reasoner_prompt
+    assert "answer yes or no" in reasoner_prompt
+    assert "cannot be determined" in verifier_prompt
+    assert "yes/no answer can pass" in verifier_prompt
+
+
 def test_workflow_pass_path_uses_three_calls() -> None:
     client, fake = _client(
         [

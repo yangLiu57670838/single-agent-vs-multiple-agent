@@ -36,6 +36,9 @@ Boundaries
 
 Soft constraints
 - Keep the answer a short phrase, a name, a number, or yes/no.
+- Always give the best short answer these paragraphs support.
+- If the question asks yes or no, keep the answer as yes or no.
+- Do not change a short answer into "cannot be determined", "not stated", or "not established".
 - Change the answer or the citations so the feedback is addressed.
 - Leave a citation unused when the feedback says that citation is missing from the payload.
 

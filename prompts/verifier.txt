@@ -35,7 +35,9 @@ Boundaries
 Soft constraints
 - On fail, keep feedback to one or two sentences that name the gap.
 - Do not suggest facts that are absent from the resolved sentences.
-- Pass only when every part of the answer is stated by the resolved sentences.
+- Fail a refusal such as "cannot be determined", "not stated", or "not established". The answer must address the question.
+- Pass when the cited sentences support the answer. A yes/no answer can pass even if the sentences do not use the words yes or no.
+- Fail only when the answer states something the cited sentences do not support.
 
 Output format
 Return one JSON object and no other text:
