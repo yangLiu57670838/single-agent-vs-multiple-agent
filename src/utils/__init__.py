@@ -9,10 +9,13 @@ from src.utils.io import (
     load_subset_ids,
     load_yaml,
     read_jsonl,
+    write_json,
     write_jsonl,
 )
+from src.utils.tracing import TraceLogger, utc_now_iso
 
 __all__ = [
+    "TraceLogger",
     "append_jsonl",
     "latency_percentiles",
     "load_experiment_config",
@@ -21,5 +24,7 @@ __all__ = [
     "load_subset_ids",
     "load_yaml",
     "read_jsonl",
+    "utc_now_iso",
+    "write_json",
     "write_jsonl",
 ]

@@ -131,6 +131,17 @@ Working notes for `report/report.md`. Add an entry when a decision, failed run, 
 - **Draft sentence.** We estimated cost from logged tokens and `configs/pricing.yaml`, then compared cost per correct answer and EM per 1k tokens across the two architectures.
 - **Report use.** In Cost, show tokens, USD, call count, per-agent breakdown, and the efficiency ratios. Do not invent run numbers here.
 
+### 2026-12-29 — Phase 0 — Remaining setup: subset load, metrics, traces, comparison
+
+- **Done.** `load_hotpot_subset()` loads the saved ID files in order. `src/eval/metrics.py` now aggregates EM / F1 overall and by type / level, plus delay, tokens, cost, and efficiency ratios.
+- **Done.** `src/eval/parse.py` extracts `FINAL ANSWER:` and rejects a missing answer line. `src/eval/reliability.py` flags hallucination and mis-citation. `src/utils/tracing.py` writes JSONL traces. `src/eval/compare.py` writes `comparison.json` and `comparison.md`.
+- **Hallucination proxy.** An answer is flagged if a cited sentence is absent from the 10 paragraphs, or if a non-yes/no answer cannot be found in that context. Yes/no answers are scored through citations when citations exist.
+- **Mis-citation proxy.** A row is flagged when a cited paragraph is not a gold supporting-fact title. Rows with no citations are left unscored. Single-agent citations stay optional in v1.
+- **Caveat.** These reliability checks are automated proxies, not a human audit. Supporting Facts EM / F1 is still optional for v1.1.
+- **Checked.** Unit tests cover normalization, parsing, subset order, reliability flags, tracing, and comparison files. No live API call was made.
+- **Draft sentence.** Answers were scored with official HotpotQA EM / F1, and reliability was estimated by checking whether answers and citations were grounded in the provided paragraphs.
+- **Still to do.** Implement the single-agent solver and multi-agent workflow. No experiment numbers exist yet.
+
 ### 2026-12-26 — Phase 0 — Still to do
 
 - Implement the single-agent solver and multi-agent workflow.

@@ -33,6 +33,13 @@ def load_json(path: str | Path) -> Any:
         return json.load(handle)
 
 
+def write_json(path: str | Path, payload: Any) -> None:
+    """Write a JSON file, creating parent directories if needed."""
+    file_path = Path(path)
+    file_path.parent.mkdir(parents=True, exist_ok=True)
+    file_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
 def load_experiment_config(path: str | Path = DEFAULT_EXPERIMENT_CONFIG) -> dict[str, Any]:
     """Load shared experiment settings."""
     return load_yaml(path)

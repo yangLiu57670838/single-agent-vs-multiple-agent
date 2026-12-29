@@ -4,6 +4,51 @@ Benchmark of two LLM question-answering architectures on [HotpotQA](https://hugg
 
 Design detail is in [PRD.md](PRD.md). The three diagrams below match §7.1, §7.2.2, and §7.2.8.
 
+## Setup
+
+Use the repo virtualenv, then install the pinned dependencies:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Set an OpenAI API key before any live model call:
+
+```bash
+export OPENAI_API_KEY=your_key_here
+```
+
+The first model is `gpt-6.1-terra`. Shared call settings live in `configs/experiment.yaml`: `temperature: 0`, `reasoning_effort: none`, `max_output_tokens: 1024`.
+
+Load the saved smoke IDs, then the matching HotpotQA examples:
+
+```python
+from src.dataset.hotpot import load_hotpot_subset
+
+examples = load_hotpot_subset("data/subsets/validation_50.json")
+```
+
+Do not reshuffle IDs at run time. Both architectures must use `data/subsets/validation_50.json` or `data/subsets/validation_1000.json`.
+
+Run the setup tests:
+
+```bash
+python -m pytest
+```
+
+The experiment CLI in PRD §10.1 is the next implementation step. After a scored run exists, generate the per-run comparison with:
+
+```bash
+python -m src.eval.compare \
+  --single results/run_001/single \
+  --multi results/run_001/multi \
+  --output results/run_001/comparison.md
+```
+
+That command writes `comparison.md` and `comparison.json`. It does not write `report/report.md`.
+
 ## Why this dataset
 
 We use HotpotQA distractor because the questions are **multi-hop**, and each question comes with **distractor** paragraphs.

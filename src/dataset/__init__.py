@@ -6,6 +6,8 @@ from src.dataset.hotpot import (
     format_example,
     format_paragraphs,
     load_hotpot,
+    load_hotpot_subset,
+    select_examples,
 )
 
 __all__ = [
@@ -14,4 +16,6 @@ __all__ = [
     "format_example",
     "format_paragraphs",
     "load_hotpot",
+    "load_hotpot_subset",
+    "select_examples",
 ]
