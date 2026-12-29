@@ -52,7 +52,17 @@ python -m src.runner.experiment \
 
 Use `--limit 1` to try one question first. The runner resumes from `predictions.jsonl` if a run stops early. Pass `--no-resume` to start that output directory over.
 
-The multi-agent arm is the next implementation step. After both arms have a scored run, generate the per-run comparison with:
+Run the multi-agent smoke set on the same IDs:
+
+```bash
+python -m src.runner.experiment \
+  --architecture multi \
+  --subset data/subsets/validation_50.json \
+  --model gpt-6.1-terra \
+  --output results/run_smoke/multi
+```
+
+After both arms have a scored run, generate the per-run comparison with:
 
 ```bash
 python -m src.eval.compare \
@@ -299,6 +309,19 @@ flowchart TD
 ### 2. Multi-agent sequential
 
 A code supervisor (no LLM) calls the retriever, reasoner, and verifier one after another. Each call gets a scoped payload. The retriever sees all 10 paragraphs. The reasoner sees the top-k only. The verifier sees the question, the answer, and the cited sentences.
+
+Each stage has one job:
+
+| Stage | Job in short |
+|---|---|
+| **Retriever** | Read all 10 paragraphs. Pick the few that look useful. Return their numbers. Do not answer. |
+| **Supervisor** | Keep only those picked paragraphs. Drop the rest. Pass the short list to the reasoner. |
+| **Reasoner** | Read the kept paragraphs. Answer the question. Cite the sentences used. |
+| **Supervisor** | Keep the answer and the cited sentences only. Pass that small pack to the verifier. |
+| **Verifier** | Check that the cited sentences support the answer. Return pass or fail. Do not write a new answer. |
+| **Supervisor** | If pass, keep the answer. If fail, send the reasoner back once with the same paragraphs and the fail note. |
+
+The supervisor is code. It does not call a model. It only runs the steps and cuts the text each stage may see.
 
 ```mermaid
 flowchart TD

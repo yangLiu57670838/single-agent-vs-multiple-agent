@@ -29,14 +29,25 @@ def parse_final_answer(text: str) -> str:
 def parse_json_object(text: str) -> dict[str, Any]:
     """Parse one JSON object from a sub-agent completion.
 
-    Extra text around the object is rejected so a stage cannot hide a second
-    payload after the required JSON.
+    Markdown fences are stripped. The first JSON object is used so a live
+    model can still be scored if it adds a short wrapper around the payload.
     """
     stripped = str(text).strip()
     if not stripped:
         raise ValueError("completion text is empty")
+    if stripped.startswith("```"):
+        lines = stripped.splitlines()
+        if lines and lines[0].startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        stripped = "\n".join(lines).strip()
+    decoder = json.JSONDecoder()
+    start = stripped.find("{")
+    if start < 0:
+        raise ValueError("completion is not valid JSON: no object found")
     try:
-        payload = json.loads(stripped)
+        payload, _end = decoder.raw_decode(stripped[start:])
     except json.JSONDecodeError as exc:
         raise ValueError(f"completion is not valid JSON: {exc}") from exc
     if not isinstance(payload, dict):

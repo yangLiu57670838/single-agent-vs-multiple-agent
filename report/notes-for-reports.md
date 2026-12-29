@@ -168,6 +168,44 @@ Working notes for `report/report.md`. Add an entry when a decision, failed run, 
 - **Why.** The key should stay out of source files and shell history when possible. The runner and the shared LLM client load `.env` automatically.
 - **Rule.** An already exported environment variable wins over the file. Do not commit `.env`.
 
+### 2026-12-29 — Phase 1 — Single-agent smoke run
+
+- **Done.** Live single-agent smoke run on `data/subsets/validation_50.json` with `gpt-6.1-terra`.
+- **Checked.** 50 / 50 IDs matched the saved subset. All 50 parsed `FINAL ANSWER:` on turn 1.
+- **Smoke numbers.** EM 0.72, F1 0.863, mean latency 1.55 s, estimated cost $0.092. These are smoke numbers, not the 1,000-question report result.
+- **Caveat.** All 50 smoke questions are labeled `hard`. Comparison EM was 0.556. One hallucination flag looks like a curly-apostrophe grounding miss.
+- **Draft sentence.** On the 50-question smoke set, the well-prompted single agent reached EM 0.72, so a later multi-agent gain has to beat a competent baseline.
+
+### 2026-12-29 — Phase 2 — Multi-agent workflow
+
+- **Done.** Code supervisor runs retrieve → reason → verify, with one reasoner retry. The supervisor makes no LLM calls.
+- **Isolation.** Retriever sees all 10 paragraphs. Reasoner sees top-k only. Verifier sees the answer and cited sentences only. Retry reuses the same top-k.
+- **Stop rules.** `pass`, `same_issue`, `still_failing`, or `budget_stop`. Caps come from `configs/multi_agent.yaml`.
+- **Checked.** Unit tests cover isolation, pass, retry, same-issue stop, budget stop, and artifact writing with a fake client. No live multi-agent smoke numbers yet.
+- **Still to do.** Run the 50-question multi-agent smoke set, then compare it with the single-agent smoke run.
+
+### 2026-12-29 — Phase 2 — What each multi-agent stage does
+
+- **Decision.** Describe each multi-agent stage in short, easy words. Use the same wording in the README and later in the report.
+- **Retriever.** Read all 10 paragraphs. Pick the few that look useful. Return their numbers. Do not answer the question.
+- **Reasoner.** Read only the kept paragraphs. Answer the question. Cite the sentences used.
+- **Verifier.** Read the question, the answer, and the cited sentences. Check that those sentences support the answer. Return pass or fail. Do not write a new answer. Do not use the gold answer. Do not judge from outside knowledge.
+- **Supervisor.** Code only. Run the steps in order. After retrieve, drop the unused paragraphs. After reason, keep only the cited sentences. On the first fail, send the reasoner back once with the same paragraphs and the fail note.
+- **Why the verifier exists.** The reasoner already has an answer. That answer can still cite the wrong sentence, or state a fact the cited sentences do not say. The verifier checks that match. A pass means the cited sentences support the answer. It does not mean the answer matches gold.
+- **Draft sentence.** In the multi-agent path, the retriever picks a few paragraphs, the reasoner answers from those paragraphs and cites sentences, and the verifier checks that the cited sentences support the answer. The code supervisor drops unused text between stages.
+- **Report use.** In Method, list these four jobs in this short form. Say the verifier checks grounding in the cited sentences. Do not say it checks the answer from the model's own knowledge.
+
+### 2026-12-29 — Phase 2 — Why multi-agent has one retry
+
+- **Decision.** Keep one reasoner retry on the multi-agent path only. The single agent has no verifier, so it has no fail-and-retry step.
+- **Purpose.** The verifier can fail the first answer. The retry gives the reasoner one chance to fix that gap: change the answer, or cite better sentences.
+- **Why only multi-agent.** The single agent reads all 10 paragraphs and answers. Its extra turns, up to 3, only finish a missing `FINAL ANSWER:` line. The same 10 paragraphs stay in the chat. It has no pass/fail check.
+- **What the retry sees.** The same top-k paragraphs as the first reasoner call, plus the prior answer, prior citations, issue code, and short feedback. The retriever does not run again. Unused paragraphs stay dropped.
+- **What stays small.** The verifier still sees only the question, the answer, and the cited sentences. The retry itself goes back to the same kept paragraphs, because the reasoner may need another sentence from that set.
+- **Stop.** After the retry, the verifier checks the new answer once. Pass keeps the new answer. A second fail stops. There is no third try.
+- **Draft sentence.** Multi-agent retries once only after the verifier fails. The reasoner then sees the same kept paragraphs plus the fail note, and tries to fix the answer or the citations.
+- **Report use.** In Method, say the retry exists because the verifier can fail. Say the retry reuses the same top-k. Do not say the retry uses a smaller paragraph set than the first reasoner call.
+
 ### 2026-12-26 — Phase 0 — Still to do
 
 - Implement the single-agent solver and multi-agent workflow.

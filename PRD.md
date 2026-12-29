@@ -631,26 +631,37 @@ There are two report files, plus one generated artifact:
 |---|---|
 | `results/{run_id}/comparison.md` | Generated per run. Tables and rankings from that run's metrics. |
 | `report/notes-for-reports.md` | Working notes kept during the project. Decisions, surprising traces, caveats, and draft sentences for the final report. Update it as each phase finishes. |
-| `report/report.md` | The final written report. Phase 5 completes this file. |
+| `report/report.md` | The final research article. Phase 5 completes this file. |
 
-`report/report.md` must answer:
+`report/report.md` is a short empirical research article. Use this structure:
 
-1. Which architecture has higher EM / F1?
-2. Which produces **less hallucination** and **fewer mis-citations**?
-3. **Delay.** How much slower is multi-agent (mean, p50, p95), where does the time go (per stage and orchestration overhead), and what is the latency ratio? Explain the cause, not only the ranking (§2.3).
-4. **Cost.** How many more tokens and how much more USD does multi-agent use, which stage spends them, and what is the cost per correct answer and EM per 1k tokens? Explain the cause (§2.3).
-5. **Verdict.** Do the quality and reliability gains pay for the extra delay and cost? If they do not, say so and prefer the single agent for this task.
-6. Where does multi-agent win or lose (by type/level)?
-7. **Scope.** In a short note, name the three claimed benefits of a split (§2.6 note): smaller context, easier per-stage debugging, and a parallel run. Smaller context is Point 1 and is the only one the numbers speak to. Easier debugging and a parallel run are named only, along with the other untested situations in §2.6 (a fresh-context reviewer, per-role models or permissions, background work, and a dynamic orchestrator that picks sub-agents at runtime). Then state that this test repo only tries to prove **Point 1** (scoped context, §2.1), and that the numbers above are evidence only for that claim, plus the delay and cost of the split (§2.3). The fixed code supervisor is the planned design because every question has the same three stages (§2.6 row 7, §7.2.1).
-8. **When to keep a single agent.** Name the four situations in §2.7. Tie the "prefer single agent" verdict only to the two this run can speak to: the task is small (`easy` vs `hard` / `bridge`, H6) and coordination costs more than the work (the delay and token bill, §2.3). Do not present tightly linked coding steps, or agents conflicting on the same files, as findings.
-9. **AI acknowledgement.** End the report with a short statement that follows §9.6. Check the application or venue instructions first. Some universities require declaring any AI use in research proposals and writing samples.
-10. **Bibliography.** End every written document (`report/report.md`, and any proposal or writing sample drawn from this repo) with a reference list that follows §9.7. Cite only sources you have read.
+| Section | Contents |
+|---|---|
+| **Title, author, affiliation** | Article title, author name, and contact line. |
+| **Abstract** | 150–250 words. Problem, comparison, dataset and model, quality result, delay and cost result, and verdict. Write this section last. |
+| **Keywords** | Multi-agent systems; large language models; multi-hop question answering; HotpotQA; context isolation. |
+| **1. Introduction** | Multi-hop QA with distractor paragraphs; why architecture is an open design choice; the research question; contributions; paper roadmap. |
+| **2. Related Work** | Multi-hop QA and HotpotQA; distractors and long-context use; multi-agent systems, debate, and cost. Close with the gap this study fills. Cite the sources in §9.7 at the claims they support. |
+| **3. Research Question and Hypotheses** | Point 1 (§2.1), H1–H7 (§11.3), the null hypothesis (§2.5), and the proof criteria (§2.4). |
+| **4. Method** | Dataset and evaluation subset; single-agent baseline; multi-agent workflow and context isolation; metrics; controlled variables and fairness. |
+| **5. Results** | Answer quality (EM / F1); hallucination and citation; latency; token cost; breakdown by question type and difficulty. Report numbers from the 1,000-question sample. Explain delay and cost in prose: the size of the penalty, where it comes from, and the latency ratio, cost per correct answer, and EM per 1k tokens (§2.3). |
+| **6. Discussion** | Whether scoped context improved quality; whether the quality and reliability gains pay for the extra delay and cost; where the split helps or fails; scope of the claim; when a single agent remains the better choice. If the gains do not pay for the penalty, prefer the single agent for this task. |
+| **7. Limitations** | 1,000-question sample, distractor setting, one primary model on the first run, automated reliability proxies, sequential workflow, and claims that this study does not test. |
+| **8. Conclusion** | Restate the question, the quality result, the delay and cost result, and the architecture recommendation for this task. |
+| **Acknowledgements** | AI-use statement that follows §9.6. Check the application or venue instructions first. |
+| **References** | Author–date list that follows §9.7. Cite only sources that have been read. |
+| **Appendix** | Optional. Example question, prompt outlines, and additional tables. |
+
+**Discussion coverage.** Section 6 must still carry the scope note and the single-agent note:
+
+- Name the three claimed benefits of a split (§2.6 note): smaller context, easier per-stage debugging, and a parallel run. Smaller context is Point 1 and is the only one the numbers speak to. Easier debugging and a parallel run are named only, along with the other untested situations in §2.6 (a fresh-context reviewer, per-role models or permissions, background work, and a dynamic orchestrator that picks sub-agents at runtime). State that this study tests **Point 1** (scoped context, §2.1), and that the reported numbers are evidence for that claim, plus the delay and cost of the split (§2.3). The fixed code supervisor is the planned design because every question has the same three stages (§2.6 row 7, §7.2.1).
+- Name the four situations in §2.7. Tie a "prefer single agent" verdict only to the two this run can speak to: the task is small (`easy` vs `hard` / `bridge`, H6) and coordination costs more than the work (the delay and token bill, §2.3). Tightly linked coding steps, and agents conflicting on the same files, stay named as wider design rules.
 
 During Phases 0–4, add notes to `report/notes-for-reports.md` whenever a decision, failed run, prompt change, or surprising result would otherwise be forgotten. Phase 5 writes `report/report.md` from those notes and from the latest `comparison.md`. Do not invent numbers in either file.
 
 ### 9.6 AI Acknowledgement
 
-The write-up in `report/report.md` (Phase 5) must include an AI acknowledgement. Three rules:
+The Acknowledgements section of `report/report.md` (Phase 5) must include an AI acknowledgement. Three rules:
 
 **1. Spelling and grammar only.** Most journal policies do not require disclosing basic spelling or grammar checks. For a PhD application, still add one sentence. It costs nothing, shows integrity, and avoids doubt if an AI-text detector flags the writing.
 
@@ -679,13 +690,13 @@ The statement should also make these points, in the author's words:
 - The repo is public enough for a reviewer to run it: README plus dependency pins (`requirements.txt` or equivalent).
 - A short reflection is welcome: where AI-assisted coding helped, and where it failed. That reflection can sit in the acknowledgement or a short method note. It is not a new hypothesis for the HotpotQA numbers.
 
-### 9.7 Bibliography
+### 9.7 References
 
-Every written document ends with a **Bibliography**. A broad literature search is not required. Read and cite the five papers below. They are the sources that match this repo's question: distractors hurt reasoning, and a multi-agent split may or may not be worth the extra delay and tokens. Add a paper only when a claim in the text depends on it.
+Every written document ends with a **References** list. A broad literature search is not required. Read and cite the five papers below. They are the sources that match this repo's question: distractors hurt reasoning, and a multi-agent split may or may not be worth the extra delay and tokens. Add a paper only when a claim in the text depends on it.
 
 Rules:
 
-- Put the bibliography after the AI acknowledgement.
+- Put the reference list after Acknowledgements. An optional Appendix may follow References.
 - Use a consistent author–date style. Give authors, year, title, venue, and a stable URL (arXiv or the publisher).
 - In the text, cite the paper at the claim it supports. Do not leave a reference list that the prose never mentions.
 - Say what this experiment does that the cited paper does not. None of these papers is a HotpotQA single-agent versus code-supervised multi-agent comparison, so they motivate the question. They do not answer it.
@@ -768,7 +779,7 @@ single-agent-vs-multiple-agent/
 │   └── analysis.ipynb
 └── report/
     ├── notes-for-reports.md      # running notes for the final report
-    └── report.md                 # final written report (§9.5)
+    └── report.md                 # final research article (§9.5)
 ```
 
 ### 10.1 CLI (target)
@@ -794,7 +805,7 @@ python -m src.eval.compare \
   --multi results/run_001/multi \
   --output results/run_001/comparison.md
 
-# Final written report (Phase 5): report/report.md
+# Final research article (Phase 5): report/report.md
 # Working notes during the project: report/notes-for-reports.md
 ```
 
@@ -820,9 +831,9 @@ python -m src.eval.compare \
 - [ ] Breakdown by type and level
 - [ ] Per-agent token/latency breakdown for multi-agent
 - [ ] At least 2 models tested (e.g. `gpt-6.1-terra` + one cheaper model such as `gpt-6-luna`)
-- [ ] Final report `report/report.md` explains the delay and cost trade-off and whether the quality gain is worth it (§2.3, §9.5)
-- [ ] Final report ends with an AI acknowledgement for writing, figures, and code (§9.6)
-- [ ] Final report ends with a bibliography citing the sources in §9.7
+- [ ] Research article `report/report.md` follows the structure in §9.5 and explains the delay and cost trade-off and whether the quality gain is worth it (§2.3)
+- [ ] Research article includes an AI acknowledgement for writing, figures, and code (§9.6)
+- [ ] Research article ends with a reference list citing the sources in §9.7
 
 ### 11.3 Hypotheses to Test
 
@@ -863,7 +874,7 @@ Aligned with **§2 What We Want to Prove**. All of H1–H7 test **Point 1 only**
 | **Phase 2 — Multi agent** | 4–5 days | Code supervisor + 3 sub-agents (custom workflow) |
 | **Phase 3 — Report run** | 2 days | 1,000-question `comparison.md`; notes added to `report/notes-for-reports.md` |
 | **Phase 4 — Analysis** | 1–2 days | Breakdowns and analysis notebook on the 1,000-question run; notes updated. No full 7,405 run |
-| **Phase 5 — Write-up** | 1–2 days | `report/report.md` with recommendations, an AI acknowledgement (§9.6), and a bibliography (§9.7) |
+| **Phase 5 — Write-up** | 1–2 days | `report/report.md` as a short research article (§9.5), with an AI acknowledgement (§9.6) and references (§9.7) |
 
 **Total estimate:** ~2–3 weeks
 

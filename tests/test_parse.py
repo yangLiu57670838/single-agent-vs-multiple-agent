@@ -20,6 +20,11 @@ def test_parse_json_object_accepts_one_object() -> None:
     assert payload["top_k_indices"] == [2, 7]
 
 
-def test_parse_json_object_rejects_extra_text() -> None:
+def test_parse_json_object_accepts_fenced_json() -> None:
+    payload = parse_json_object('```json\n{"answer": "yes"}\n```')
+    assert payload["answer"] == "yes"
+
+
+def test_parse_json_object_rejects_missing_object() -> None:
     with pytest.raises(ValueError, match="valid JSON"):
-        parse_json_object('{"answer": "yes"}\nFINAL ANSWER: yes')
+        parse_json_object("FINAL ANSWER: yes")
