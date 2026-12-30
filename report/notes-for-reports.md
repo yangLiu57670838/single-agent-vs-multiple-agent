@@ -11,15 +11,15 @@ Working notes for `report/report.md`. Add an entry when a decision, failed run, 
 
 ## Open items for `report/report.md`
 
-- [ ] Quality: EM / F1 overall and by type / level
-- [ ] Hallucination and mis-citation
-- [ ] Delay: mean, p50, p95, per-stage time, latency ratio
-- [ ] Cost: tokens, USD, cost per correct answer, EM per 1k tokens
-- [ ] Verdict: is the split worth it?
-- [ ] Confirm the single-agent prompt was a strong baseline before claiming a multi-agent win
-- [ ] Scope note (§2.6) and single-agent note (§2.7)
-- [ ] AI acknowledgement (§9.6)
-- [ ] Bibliography of papers actually read (§9.7)
+- [x] Quality: EM / F1 overall and by type / level
+- [x] Hallucination and mis-citation
+- [x] Delay: mean, p50, p95, per-stage time, latency ratio
+- [x] Cost: tokens, USD, cost per correct answer, EM per 1k tokens
+- [x] Verdict: is the split worth it?
+- [x] Confirm the single-agent prompt was a strong baseline before claiming a multi-agent win
+- [x] Scope note (§2.6) and single-agent note (§2.7)
+- [x] AI acknowledgement (§9.6)
+- [x] Bibliography of papers actually read (§9.7)
 
 ## Log
 
@@ -266,7 +266,82 @@ Working notes for `report/report.md`. Add an entry when a decision, failed run, 
 - **Draft sentence.** Both architectures were run from one command on the same saved IDs, and the comparison files were written at the end of that run.
 - **Report use.** In Setup, give the one both-arm command. The older one-arm commands remain available.
 
-### 2026-12-26 — Phase 0 — Still to do
+### 2026-12-30 — Phase 4 — 1,000-question Terra result
 
-- Implement the single-agent solver and multi-agent workflow.
-- No experiment numbers exist yet. `report/report.md` stays a draft until a scored run is logged.
+- **Done.** Both arms finished `data/subsets/validation_1000.json` with `gpt-6.1-terra`. Artifacts: `results/run_001/comparison.json`, `comparison.md`, and both `predictions.jsonl` files. 1,000 unique IDs on each arm. Single agent: 1,000 `final_answer`, 0 incomplete. Multi-agent: 963 `pass`, 36 `same_issue`, 1 `still_failing`, 37 incomplete. 939 questions used 3 LLM calls; 61 used 5.
+- **Quality.** Single EM 0.614, F1 0.802. Multi EM 0.635, F1 0.807. Bridge EM 0.597 vs 0.621 (n=803). Comparison EM 0.685 vs 0.690 (n=197). All 1,000 questions are labeled `hard`, so there is no easy or medium split.
+- **Paired.** Both correct 595. Only multi correct 40. Only single correct 19. Both wrong 346. Exact McNemar two-sided p = 0.0086 on the 59 discordant questions.
+- **Reliability.** Hallucination 0.069 single vs 0.047 multi (69 vs 47). Multi mis-citation 0.068. Single mis-citation is unscored.
+- **Delay.** Single mean 1,550 ms, p50 1,449 ms, p95 2,251 ms. Multi mean 5,571 ms, p50 5,215 ms, p95 8,610 ms. Latency ratio 3.824. Stage mean latency: retriever 1,937 ms, reasoner 1,917 ms, verifier 1,707 ms. Mean orchestration overhead 10.5 ms.
+- **Cost.** Single 1,835,825 tokens, 1,000 calls, $1.8809, cost per correct $0.0031, EM per 1k tokens 0.334. Multi 3,249,445 tokens, 3,122 calls, $3.6801, cost per correct $0.0058, EM per 1k tokens 0.195. Token ratio 1.770. Stage tokens: retriever 1,871,598, reasoner 809,178, verifier 568,669. `comparison.md` prints EM per 1k tokens as 0.000 because it rounds to three decimals. Use the `comparison.json` values.
+- **Retriever.** `top_k` is 3. Both gold paragraph titles were inside top-k on 981 questions. 18 kept only some gold titles. 1 kept none. Of 365 multi EM misses, 12 were missing a gold title. Most multi misses are not retriever misses.
+- **Scoring caveat.** Official EM stays 0.614 vs 0.635. If curly apostrophes and quotes are folded to ASCII before the official normalizer, single EM becomes 0.619 and multi stays 0.635. Five single misses are quote-character artifacts, including `5ab3c18b55429969a97a81b0` and `5a8a3a355542996c9b8d5e5e`. Do not replace the official scores with the folded scores. Say the official gap is 21 questions, and a few of those are punctuation artifacts.
+- **Verdict.** H1 is supported on EM, especially bridge, and only weakly on F1. H2 is supported. H3 cannot be compared. H4 and H5 are supported, and the latency gap is larger than 2×. H6 is untested because the sample has no `easy` questions. H7 is untested until a second model is run. The quality gain does not pay for the delay and cost. Prefer the single agent for this task.
+- **Draft sentence.** On 1,000 HotpotQA distractor questions with `gpt-6.1-terra`, the multi-agent workflow raised EM from 0.614 to 0.635 and lowered the hallucination rate from 0.069 to 0.047, but it cost 1.96× as much and was 3.82× slower at p95, so the single agent remains the better choice for this task.
+
+### 2026-12-30 — Phase 5 — Possible reasons for wins and fails
+
+These are readings of the logged answers and traces. They are possible reasons, not a human audit of every miss.
+
+**Where multi-agent won (40 questions).**
+
+- **Shorter answer form.** Several single-agent answers contain the gold phrase plus extra words, so official EM is 0 while the fact is right. Examples: gold `bass`, single `Bass guitar`, multi `Bass` (`5a810d7655429903bc27b915`). Gold `Bayern Munich`, single `FC Bayern Munich`, multi `Bayern Munich` (`5ab97c0255429970cfb8eb1f`). Gold `yes`, single `Yes, both are associated with Disney.`, multi `Yes` (`5ab8337a55429919ba4e225f`). The multi-agent prompts force a short answer. Some of the EM gap is answer length, not a different hop.
+- **Quote characters.** A few single answers use a curly apostrophe. The official normalizer strips ASCII punctuation and leaves the curly mark, so EM fails even when the words match. See the scoring caveat above.
+- **Possible distractor effect.** On some bridge questions the single agent, reading all 10 paragraphs, returned a nearby but wrong entity, while the reasoner saw only top-k. This is the Point 1 reading. It is not proven question by question. The retriever kept both gold titles on 39 of the 40 multi-only wins, so those wins were not mainly a retrieval rescue of a paragraph the single agent lacked. Both arms received the same 10 paragraphs.
+- **Verifier pass on a grounded short answer.** Most multi-only wins stopped on `pass` after 3 calls. The retry was not the main source of these wins.
+
+**Where the single agent won (19 questions).**
+
+- **Retry turned a checkable answer into a refusal.** Six of the 19 single-only wins ended multi-agent on `same_issue`, and several final answers were `Cannot be determined` or `Not established`. Example still present after the smoke prompt fix: `5a8778d25542994846c1cd89`, gold `yes`, single `Yes.`, multi `Cannot be determined`. The extra stage can replace a usable answer with a refusal, and the same-issue stop then keeps that refusal.
+- **Multi-agent answer too long or too specific.** Gold `two Grammy awards`, multi `Two` (`5a8318955542990548d0b177`). Gold `Naruto Uzumaki`, multi `Naruto Uzumaki (English version)` (`5a828c3355429940e5e1a8f0`). Gold `Dryopteris`, multi `Dryopteris goldiana` (`5adcb6875542994ed6169bcb`). The short-answer rule is not applied evenly.
+- **Wrong hop after a kept context.** `5a80f793554299260e20a1e1`, gold `BBC`, single `BBC`, multi `Cavalcade`. Dropping distractors does not stop the reasoner from picking the wrong entity inside the kept paragraphs.
+- **Handoff dropped the asked field.** `5ae0ba9055429924de1b715c`, gold `December 1993`, single `December 1993`, multi `January` after `same_issue`. The retry can keep a partial fact and lose the rest of the gold span.
+
+**Where both failed (346 questions).**
+
+- **Shared hard questions.** 346 questions were wrong on both arms. Many remaining misses are the same kind of short-answer or hop error on both sides. The split did not create a large new class of successes.
+- **Retriever miss is uncommon.** Gold titles were fully kept on 981 questions. A missing gold paragraph explains only a minority of multi misses (12 of 365). Most shared failures happen after the right paragraphs were available.
+- **Verifier pass is not correctness.** A pass means the cited sentences support the answer. It does not mean the answer matches gold. 32 multi answers were EM-correct and still flagged as mis-citations, and many EM misses still received `pass`.
+
+**Why the cost did not pay off.**
+
+- The retriever re-reads all 10 paragraphs, about 1.82 million input tokens, almost the same input volume as the whole single-agent arm. The reasoner and verifier then add two more calls. Mean orchestration overhead is only about 10 ms, so the delay is the extra model calls, not the Python supervisor.
+- The EM gain is 21 questions, and some of those 21 are answer-form or quote artifacts. Cost per correct answer is still higher for multi-agent: $0.0058 vs $0.0031.
+
+**Report use.** In Results, report the official numbers. In Discussion, use these possible reasons, and label them as trace readings. Do not claim every multi-agent win was caused by dropped distractors. Do not claim the verifier checks the gold answer.
+
+### 2026-12-30 — Phase 5 — Report written
+
+- **Done.** `report/report.md` is the research article for the 1,000-question Terra run. Numbers come from `results/run_001/comparison.json` and the prediction files.
+- **Still open.** Author name and affiliation are not recorded in the repo. Do not retune prompts on these 1,000 IDs.
+
+### 2026-12-30 — Phase 5 — Terra verdict does not need a Luna rerun
+
+- **Decision.** Keep the architecture recommendation on the 1,000-question `gpt-6.1-terra` run. Do not run another 1,000 questions on `gpt-6-luna` to decide whether multi-agent is better on this task.
+- **Why the current result cannot support multi-agent as better.** Official EM is 0.635 vs 0.614, and the hallucination proxy is 0.047 vs 0.069. Token F1 is 0.807 vs 0.802. Of the 40 multi-only EM wins, 23 single answers already contained the gold phrase plus extra words, and 5 were curly-quote artifacts. Multi-agent still cost $3.68 vs $1.88 and was 3.82× slower at p95. Cost per correct answer was $0.0058 vs $0.0031.
+- **Why Luna is optional.** H7 asks whether a multi-agent advantage changes with model strength. That is a later question. A Luna win would not replace the Terra result. The Terra delay and cost penalty already decide the recommendation for this task.
+- **Draft sentence.** On 1,000 HotpotQA distractor questions with `gpt-6.1-terra`, the current result does not support multi-agent as the better architecture, and a cheaper-model 1,000-question rerun is not required for that verdict.
+- **Report use.** In the abstract, Discussion, Limitations, and Conclusion, keep the official scores, say the gain does not pay for the penalty, and treat H7 as untested and optional.
+
+### 2026-12-30 — Phase 5 — Report refined for university review
+
+- **Decision.** Rewrite `report/report.md` as a short empirical article for a university / PhD-application reader. Keep the official 1,000-question Terra numbers. Present the finding as similar quality, with the single agent cheaper and faster.
+- **Why.** The research question asks whether the split improves quality and at what cost. A professional report answers that question from the measured result. It does not treat a multi-agent win as the required outcome.
+- **Writing changes.** Remove lab-note phrasing, internal rerun decisions, and repeated “cannot support” wording. State the research answer in the abstract and conclusion. Keep limitations, the strong single-agent baseline, and the AI acknowledgement.
+- **Metric correction.** Exact Match per 1,000 tokens now follows PRD §2.4: EM / (total tokens / 1,000). Single 0.000334. Multi 0.000195. The earlier 0.334 and 0.195 figures were those values scaled by 1,000.
+- **Still open.** Author name and affiliation remain placeholders. Fill them before sending the report.
+
+### 2026-12-30 — Phase 5 — Method details added to the report
+
+- **Done.** `report/report.md` now includes the setup notes requested for university review: model choice, temperature, why HotpotQA, why cite indices, normalization, the metric list, cost formulae, both workflows, the retry algorithm, the first-smoke prompt fix, and multi-agent failure risk.
+- **Diagrams.** Section 4.3 has the single-agent flow. Section 4.4 has the multi-agent flow, including the one retry.
+- **Report use.** Keep smoke scores as debug evidence. The reported numbers remain the 1,000-question Terra run.
+
+### 2026-12-30 — Phase 5 — Normalization is limited; no second LLM judge
+
+- **Decision.** Score answers and the hallucination proxy with official HotpotQA normalization and string checks. Do not add a second LLM as a judge.
+- **Why normalization is limited.** Cleaning lowercases the text, removes ASCII punctuation, removes articles, and collapses spaces. It does not fully handle curly quotes, en-dashes, hyphens, paraphrase, or word-form changes such as `website` versus `web site`. Those cases can make Exact Match or the hallucination check miss a grounded answer. Normalization therefore cannot guarantee a fully accurate result.
+- **Why not another LLM judge.** A second model could review meaning rather than string overlap. That extra pass would add API cost, delay, and the judge model's own errors. This report stays with a cheap, repeatable normalization procedure.
+- **Audit.** Recomputed hallucination flags on `results/run_001` matched the stored rates: 0.069 single and 0.047 multi. The arithmetic is consistent with the scoring rule. The limitation is the rule, not a mismatch in the logged files.
+- **Draft sentence.** Answer scoring used official HotpotQA normalization. That procedure is limited and cannot guarantee a fully accurate result, but a second LLM judge was not used because it would add cost.
+- **Report use.** In Method and Limitations, say normalization is limited, and say a second LLM judge was omitted because of cost. Keep the official scores.

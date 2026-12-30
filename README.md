@@ -312,6 +312,8 @@ Yes/no answers stay strict. Gold `yes` and model `yes` match. Gold `yes` and mod
 
 Code for this cleaning and scoring is in `src/eval/metrics.py`.
 
+**Limit of normalization.** This cleaning cannot make the score fully accurate. It does not fully handle curly quotes, dashes, hyphens, paraphrase, or word-form changes such as `website` versus `web site`. A second LLM could judge meaning, but that extra pass would add cost. This report therefore uses normalization and automated string checks.
+
 ## Architectures
 
 ### 1. Single agent
